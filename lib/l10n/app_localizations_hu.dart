@@ -586,4 +586,19 @@ class AppLocalizationsHu extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return 'Could not pair with $name. Make sure the robot is in pairing mode (hold any button for 3 seconds until the LED blinks rapidly) and try again.';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

@@ -567,4 +567,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return '无法与 $name 配对。请确保机器人处于配对模式（按住任意按钮 3 秒直到 LED 快速闪烁），然后重试。';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

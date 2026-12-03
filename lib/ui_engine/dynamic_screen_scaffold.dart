@@ -10,6 +10,7 @@ import '../core/profile/profile_providers.dart';
 import '../core/protocol/protocol_providers.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/external_links.dart';
 import '../l10n/app_localizations.dart';
 import '../visualizers/fabrica/fabrica_arrangement_provider.dart';
 import '../visualizers/fabrica/sequencer_programming_provider.dart';
@@ -503,12 +504,43 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
             ],
           ),
           actions: [
+            IconButton(
+              key: const Key('device_docs_button'),
+              icon: const Icon(Icons.menu_book_outlined),
+              tooltip:
+                  AppLocalizations.of(context)?.documentationLabel ??
+                  'Documentation',
+              onPressed: () => ExternalLinks.openExternal(
+                context,
+                ExternalLinks.docsUrlForRobot(
+                  modelNumber: activeProfile.modelNumber,
+                  name: activeProfile.name,
+                  profileDocsUrl: activeProfile.docsUrl,
+                ),
+              ),
+            ),
             PopupMenuButton<String>(
               tooltip: AppLocalizations.of(context)?.moreHardwareOptions ??
                   'More Hardware Options',
               color: AppColors.of(context).surface,
               onSelected: (value) async {
                 switch (value) {
+                  case 'documentation':
+                    await ExternalLinks.openExternal(
+                      context,
+                      ExternalLinks.docsUrlForRobot(
+                        modelNumber: activeProfile.modelNumber,
+                        name: activeProfile.name,
+                        profileDocsUrl: activeProfile.docsUrl,
+                      ),
+                    );
+                    break;
+                  case 'home_website':
+                    await ExternalLinks.openExternal(
+                      context,
+                      ExternalLinks.homeUrl,
+                    );
+                    break;
                   case 'rename':
                     _showRenameDialog(context, effectiveRobotId, headerTitle);
                     break;
@@ -536,6 +568,38 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
               itemBuilder: (context) {
                 final l10n = AppLocalizations.of(context);
                 return [
+                  PopupMenuItem(
+                    value: 'documentation',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.menu_book_outlined, size: 18, color: AppColors.of(context).cyan),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            l10n?.documentationLabel ?? 'Documentation',
+                            style: TextStyle(color: AppColors.of(context).textPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'home_website',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.public, size: 18, color: AppColors.of(context).cyan),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            l10n?.airRoboticsHomeTitle ?? 'AIR Robotics Home',
+                            style: TextStyle(color: AppColors.of(context).textPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem(
                     value: 'rename',
                     child: Row(

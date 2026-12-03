@@ -310,13 +310,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('FABRICA বিন্যাস'), findsOneWidget);
 
-        // Open Debug Panel -> Calibrator tab in Bengali
+        // Open Debug Panel -> Calibrator tab is shown by default in Bengali
         await tester.tap(find.byTooltip('আরও হার্ডওয়্যার বিকল্প'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Debug Panel'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('ক্যালিব্রেটর'));
-        await tester.pumpAndSettle();
+        expect(find.text('ক্যালিব্রেটর'), findsOneWidget);
         expect(find.text('সার্ভো ম্যানুয়াল জোগ'), findsOneWidget);
         expect(find.text('চ্যানেল 1'), findsOneWidget);
       },

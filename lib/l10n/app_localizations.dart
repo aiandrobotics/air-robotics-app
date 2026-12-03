@@ -1271,6 +1271,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not pair with {name}. Make sure the robot is in pairing mode (hold any button for 3 seconds until the LED blinks rapidly) and try again.'**
   String pairingModeHintError(Object name);
+
+  /// No description provided for @documentationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Documentation'**
+  String get documentationLabel;
+
+  /// No description provided for @airRoboticsHomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AIR Robotics Home'**
+  String get airRoboticsHomeTitle;
+
+  /// No description provided for @airRoboticsHomeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit air-robotics.ai'**
+  String get airRoboticsHomeSubtitle;
+
+  /// No description provided for @fabricaDocsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fabrica Documentation'**
+  String get fabricaDocsTitle;
+
+  /// No description provided for @resourcesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'RESOURCES'**
+  String get resourcesTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -168,5 +168,10 @@
   "editFabricaArrangementTitle": "Edit Fabrica Arrangement",
   "doneButton": "DONE",
   "moduleNumber": "Module #{number}",
-  "pairingModeHintError": "Could not pair with {name}. Make sure the robot is in pairing mode (hold any button for 3 seconds until the LED blinks rapidly) and try again."
+  "pairingModeHintError": "Could not pair with {name}. Make sure the robot is in pairing mode (hold any button for 3 seconds until the LED blinks rapidly) and try again.",
+  "documentationLabel": "Documentation",
+  "airRoboticsHomeTitle": "AIR Robotics Home",
+  "airRoboticsHomeSubtitle": "Visit air-robotics.ai",
+  "fabricaDocsTitle": "Fabrica Documentation",
+  "resourcesTitle": "RESOURCES"
 }

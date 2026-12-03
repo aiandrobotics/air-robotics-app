@@ -586,4 +586,19 @@ class AppLocalizationsHi extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return '$name से पेयर नहीं हो सका। सुनिश्चित करें कि रोबोट पेयरिंग मोड में है (LED तेज़ी से झपकने तक किसी भी बटन को 3 सेकंड तक दबाए रखें) और पुनः प्रयास करें।';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

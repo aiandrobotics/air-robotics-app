@@ -591,4 +591,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return 'No se pudo emparejar con $name. Asegúrate de que el robot esté en modo de emparejamiento (mantén cualquier botón 3 segundos hasta que el LED parpadee rápido) e inténtalo de nuevo.';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

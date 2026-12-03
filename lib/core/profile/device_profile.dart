@@ -237,6 +237,7 @@ class DeviceProfile {
   final String name;
   final String description;
   final String manufacturer;
+  final String docsUrl;
   final AirGattConfig gatt;
   final AirCapabilities capabilities;
   final List<AirActuator> actuators;
@@ -250,6 +251,7 @@ class DeviceProfile {
     required this.name,
     this.description = '',
     required this.manufacturer,
+    this.docsUrl = '',
     required this.gatt,
     required this.capabilities,
     required this.actuators,
@@ -265,6 +267,7 @@ class DeviceProfile {
       name: json['name'] as String,
       description: json['description'] as String? ?? '',
       manufacturer: json['manufacturer'] as String,
+      docsUrl: json['docs_url'] as String? ?? '',
       gatt: AirGattConfig.fromJson(json['gatt'] as Map<String, dynamic>),
       capabilities: AirCapabilities.fromJson(
         json['capabilities'] as Map<String, dynamic>,
@@ -293,6 +296,7 @@ class DeviceProfile {
         'name': name,
         'description': description,
         'manufacturer': manufacturer,
+        if (docsUrl.isNotEmpty) 'docs_url': docsUrl,
         'gatt': gatt.toJson(),
         'capabilities': capabilities.toJson(),
         'actuators': actuators.map((a) => a.toJson()).toList(),

@@ -590,4 +590,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return 'Impossible d\'appairer avec $name. Assurez-vous que le robot est en mode appairage (maintenez un bouton 3 secondes jusqu\'à ce que la LED clignote rapidement) puis réessayez.';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

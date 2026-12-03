@@ -8,6 +8,7 @@ import '../core/fleet/fleet_providers.dart';
 import '../core/fleet/registered_robot.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/external_links.dart';
 import '../l10n/app_localizations.dart';
 import 'pair_robot_screen.dart';
 
@@ -506,6 +507,45 @@ class _AddDeviceCatalogScreenState extends ConsumerState<AddDeviceCatalogScreen>
                       ),
                     ),
                     onPressed: navigateToPairFabrica,
+                  ),
+                ),
+                const SizedBox(height: AppTokens.space8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const Key('fabrica_catalog_docs_button'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.of(context).cyan,
+                      side: BorderSide(
+                        color: AppColors.of(context).cyan.withValues(alpha: 0.5),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppTokens.borderRadiusSm,
+                      ),
+                    ),
+                    icon: const Icon(Icons.menu_book_outlined, size: 17),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          (AppLocalizations.of(context)?.fabricaDocsTitle ??
+                                  'Fabrica Documentation')
+                              .toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.open_in_new, size: 14),
+                      ],
+                    ),
+                    onPressed: () => ExternalLinks.openExternal(
+                      context,
+                      ExternalLinks.fabricaDocsUrl,
+                    ),
                   ),
                 ),
               ],

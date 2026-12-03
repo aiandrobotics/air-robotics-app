@@ -570,4 +570,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return '$name とペアリングできませんでした。ロボットがペアリングモード（LEDが高速点滅するまでボタンを3秒間長押し）になっていることを確認して再試行してください。';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

@@ -586,4 +586,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return 'Kopplung mit $name fehlgeschlagen. Stelle sicher, dass der Roboter im Kopplungsmodus ist (halte eine Taste 3 Sekunden gedrückt, bis die LED schnell blinkt) und versuche es erneut.';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

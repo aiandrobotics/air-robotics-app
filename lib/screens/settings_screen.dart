@@ -5,6 +5,7 @@ import '../core/localization/locale_provider.dart';
 import '../core/localization/supported_languages.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/theme/theme_mode_provider.dart';
+import '../core/utils/external_links.dart';
 import '../l10n/app_localizations.dart';
 import 'language_settings_screen.dart';
 
@@ -133,6 +134,46 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     title: Text(l10n?.appVersionTitle ?? 'App Version'),
                     subtitle: const Text(appVersionLabel),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppTokens.space16),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    key: const Key('settings_home_link_tile'),
+                    leading: Icon(Icons.public, color: colorScheme.primary),
+                    title: Text(
+                      l10n?.airRoboticsHomeTitle ?? 'AIR Robotics Home',
+                    ),
+                    subtitle: const Text(ExternalLinks.homeUrl),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => ExternalLinks.openExternal(
+                      context,
+                      ExternalLinks.homeUrl,
+                    ),
+                  ),
+                  Divider(
+                    height: 1,
+                    color: colorScheme.outline.withValues(alpha: 0.4),
+                  ),
+                  ListTile(
+                    key: const Key('settings_fabrica_docs_tile'),
+                    leading: Icon(
+                      Icons.menu_book_outlined,
+                      color: colorScheme.primary,
+                    ),
+                    title: Text(
+                      l10n?.fabricaDocsTitle ?? 'Fabrica Documentation',
+                    ),
+                    subtitle: const Text(ExternalLinks.fabricaDocsUrl),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => ExternalLinks.openExternal(
+                      context,
+                      ExternalLinks.fabricaDocsUrl,
+                    ),
                   ),
                 ],
               ),

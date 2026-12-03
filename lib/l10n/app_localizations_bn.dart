@@ -586,4 +586,19 @@ class AppLocalizationsBn extends AppLocalizations {
   String pairingModeHintError(Object name) {
     return '$name-এর সাথে পেয়ার করা যায়নি। নিশ্চিত করুন রোবটটি পেয়ারিং মোডে আছে (LED দ্রুত জ্বলা পর্যন্ত যেকোনো বোতাম ৩ সেকেন্ড ধরে রাখুন) এবং আবার চেষ্টা করুন।';
   }
+
+  @override
+  String get documentationLabel => 'Documentation';
+
+  @override
+  String get airRoboticsHomeTitle => 'AIR Robotics Home';
+
+  @override
+  String get airRoboticsHomeSubtitle => 'Visit air-robotics.ai';
+
+  @override
+  String get fabricaDocsTitle => 'Fabrica Documentation';
+
+  @override
+  String get resourcesTitle => 'RESOURCES';
 }

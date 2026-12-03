@@ -9,6 +9,7 @@ import '../core/fleet/registered_robot.dart';
 import '../core/profile/profile_providers.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/external_links.dart';
 import '../l10n/app_localizations.dart';
 import '../visualizers/fabrica/fabrica_arrangement_provider.dart';
 import 'add_device_catalog_screen.dart';
@@ -397,7 +398,89 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
                     },
                   ),
               ],
+
+              const SizedBox(height: AppTokens.space24),
+
+              // 4. "RESOURCES" / AIR Robotics Home Link
+              _buildSectionHeader(
+                title: AppLocalizations.of(context)?.resourcesTitle ?? 'RESOURCES',
+                badgeText: 'WEB',
+                icon: Icons.public,
+              ),
+              const SizedBox(height: AppTokens.space8),
+              _buildHomeWebsiteCard(context),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHomeWebsiteCard(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.of(context).surface,
+        borderRadius: AppTokens.borderRadiusMd,
+        border: Border.all(color: AppColors.of(context).border),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('home_website_card'),
+          borderRadius: AppTokens.borderRadiusMd,
+          onTap: () => ExternalLinks.openExternal(context, ExternalLinks.homeUrl),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.of(context).cyan.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.of(context).cyan.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.public,
+                    size: 20,
+                    color: AppColors.of(context).cyan,
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n?.airRoboticsHomeTitle ?? 'AIR Robotics Home',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.of(context).textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        ExternalLinks.homeUrl,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.of(context).cyan,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.open_in_new,
+                  size: 18,
+                  color: AppColors.of(context).textSecondary,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -772,6 +855,26 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
                   ),
                 ),
                 const SizedBox(width: AppTokens.space8),
+                IconButton(
+                  key: Key('robot_docs_${robot.id}'),
+                  icon: Icon(
+                    Icons.menu_book_outlined,
+                    size: 20,
+                    color: AppColors.of(context).cyan,
+                  ),
+                  tooltip:
+                      AppLocalizations.of(context)?.documentationLabel ??
+                      'Documentation',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => ExternalLinks.openExternal(
+                    context,
+                    ExternalLinks.docsUrlForRobot(
+                      modelNumber: robot.modelNumber,
+                      name: robot.name,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
                 if (isConnected)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

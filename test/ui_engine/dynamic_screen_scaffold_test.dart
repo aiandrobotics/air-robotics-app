@@ -138,14 +138,17 @@ void main() {
       expect(find.byType(DeveloperDebugScreen), findsOneWidget);
       expect(find.text('Debug Panel'), findsOneWidget);
 
-      // Switch to Calibrate tab inside Debug Panel
-      await tester.tap(find.text('Calibrate'));
-      await tester.pumpAndSettle();
+      // Calibrate tab is open by default inside Debug Panel
       expect(find.text('SERVO MANUAL JOG'), findsOneWidget);
       expect(find.text('Channel 1'), findsOneWidget);
       expect(find.text('Channel 2'), findsOneWidget);
       expect(find.text('#1'), findsOneWidget);
       expect(find.text('#7'), findsOneWidget);
+
+      // Switch to Diagnostics tab inside Debug Panel
+      await tester.tap(find.text('Diagnostics'));
+      await tester.pumpAndSettle();
+      expect(find.text('LIVE TELEMETRY'), findsOneWidget);
     });
 
     testWidgets('back button updates isViewingDevice to false', (tester) async {

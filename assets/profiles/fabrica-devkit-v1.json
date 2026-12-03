@@ -4,6 +4,7 @@
   "name": "Fabrica Cloth Folding Robot",
   "description": "Articulated automated garment folder with 4 planar kinematic flaps and tactile preset slots.",
   "manufacturer": "AIR Robotics",
+  "docs_url": "https://air-robotics.ai/docs/fabrica/",
   "firmware_compatibility": {
     "min_version": "v1.13.0"
   },
