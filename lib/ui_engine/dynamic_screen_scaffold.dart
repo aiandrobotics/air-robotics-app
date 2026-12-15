@@ -426,11 +426,14 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
         ref.read(bleConnectionManagerProvider).currentState;
 
     final registeredRobots = ref.watch(registeredRobotsProvider).value ?? [];
+    final connectedIds = ref.watch(connectedDeviceIdsProvider);
+    final activeDeviceId = ref.watch(activeDeviceIdProvider);
     final connectedRobot = ref.watch(bleConnectionManagerProvider).connectedRobot;
     final registeredMatch = registeredRobots
-        .where((r) => r.id == connectedRobot?.id)
+        .where((r) => r.id == (activeDeviceId ?? connectedRobot?.id))
         .firstOrNull ?? (registeredRobots.isNotEmpty ? registeredRobots.first : null);
-    final effectiveRobotId = connectedRobot?.id ??
+    final effectiveRobotId = activeDeviceId ??
+        connectedRobot?.id ??
         registeredMatch?.id ??
         '';
     final headerTitle =
@@ -504,6 +507,78 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
             ],
           ),
           actions: [
+            if (connectedIds.length > 1)
+              PopupMenuButton<String>(
+                key: const Key('connected_device_switcher'),
+                tooltip: 'Switch Connected Robot',
+                icon: Badge(
+                  label: Text('${connectedIds.length}'),
+                  backgroundColor: AppColors.of(context).cyan,
+                  child: const Icon(Icons.swap_horiz),
+                ),
+                onSelected: (selectedId) {
+                  ref.read(activeDeviceIdProvider.notifier).select(selectedId);
+                },
+                itemBuilder: (context) {
+                  return connectedIds.map((id) {
+                    final reg = registeredRobots.where((r) => r.id == id).firstOrNull;
+                    final mgr = ref.read(deviceConnectionManagerProvider(id));
+                    final label = reg?.displayName ?? mgr.connectedRobot?.name ?? id;
+                    final model = reg?.modelNumber ?? mgr.gattInfo?.modelNumber ?? '';
+                    final isActive = id == activeDeviceId;
+                    return PopupMenuItem<String>(
+                      value: id,
+                      child: Row(
+                        children: [
+                          Icon(
+                            isActive ? Icons.radio_button_checked : Icons.radio_button_off,
+                            size: 18,
+                            color: isActive
+                                ? AppColors.of(context).cyan
+                                : AppColors.of(context).textSecondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                ),
+                                if (model.isNotEmpty)
+                                  Text(
+                                    model,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.of(context).textSecondary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList();
+                },
+              ),
+            IconButton(
+              key: const Key('device_calibrator_button'),
+              icon: const Icon(Icons.build_outlined),
+              tooltip:
+                  AppLocalizations.of(context)?.tabCalibrator ?? 'Calibrate',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (context) => const DeveloperDebugScreen(),
+                  ),
+                );
+              },
+            ),
             IconButton(
               key: const Key('device_docs_button'),
               icon: const Icon(Icons.menu_book_outlined),

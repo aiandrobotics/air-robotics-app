@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ble/ble_connection_manager.dart';
 import '../ble/ble_providers.dart';
 import '../ble/ble_transport_interface.dart';
 import 'device_profile.dart';
@@ -20,10 +21,89 @@ final profileResolverProvider = Provider<ProfileResolver>((ref) {
   return ProfileResolver(storageService: storage);
 });
 
+/// Per-device [DeviceProfile] notifier keyed by [deviceId].
+class DeviceProfileNotifier extends Notifier<DeviceProfile> {
+  final String deviceId;
+  DeviceProfileNotifier(this.deviceId);
+
+  @override
+  DeviceProfile build() {
+    final resolver = ref.watch(profileResolverProvider);
+
+    ref.listen<AsyncValue<BleConnectionState>>(
+      deviceConnectionStateProvider(deviceId),
+      (previous, next) {
+        next.whenData((connState) async {
+          if (connState == BleConnectionState.ready) {
+            final manager = ref.read(deviceConnectionManagerProvider(deviceId));
+            final model = _inferModel(manager);
+            if (model.isNotEmpty) {
+              final resolved = await resolver.resolveProfile(model);
+              if (ref.mounted) {
+                state = resolved;
+              }
+            }
+          }
+        });
+      },
+    );
+
+    final manager = ref.read(deviceConnectionManagerProvider(deviceId));
+    if (manager.currentState == BleConnectionState.ready) {
+      final model = _inferModel(manager);
+      if (model.isNotEmpty) {
+        Future.microtask(() async {
+          final resolved = await resolver.resolveProfile(model);
+          if (ref.mounted) {
+            state = resolved;
+          }
+        });
+      }
+    }
+
+    return DiagnosticProfileBuilder.build('AIR-Generic');
+  }
+
+  String _inferModel(BleConnectionManager manager) {
+    String model = manager.gattInfo?.modelNumber ?? '';
+    if (model.isEmpty) {
+      final name = manager.connectedRobot?.name ?? '';
+      if (name.toLowerCase().contains('fabrica')) {
+        model = 'Fabrica';
+      } else if (name.isNotEmpty) {
+        model = name;
+      }
+    }
+    return model;
+  }
+
+  /// Manually switches to an explicit [DeviceProfile].
+  void selectProfile(DeviceProfile profile) {
+    state = profile;
+  }
+
+  /// Resolves and binds a profile by model string.
+  Future<void> selectByModel(String modelNumber) async {
+    final resolver = ref.read(profileResolverProvider);
+    final resolved = await resolver.resolveProfile(modelNumber);
+    state = resolved;
+  }
+}
+
+final deviceProfileProvider =
+    NotifierProvider.family<DeviceProfileNotifier, DeviceProfile, String>(
+  DeviceProfileNotifier.new,
+);
+
 /// State notifier managing the currently bound [DeviceProfile].
 class ActiveProfileNotifier extends Notifier<DeviceProfile> {
   @override
   DeviceProfile build() {
+    final activeId = ref.watch(activeDeviceIdProvider);
+    if (activeId != null) {
+      return ref.watch(deviceProfileProvider(activeId));
+    }
+
     final resolver = ref.watch(profileResolverProvider);
 
     // Auto-bind when BLE connection enters ready state with discovered DIS model
@@ -72,11 +152,23 @@ class ActiveProfileNotifier extends Notifier<DeviceProfile> {
 
   /// Manually switches to an explicit [DeviceProfile].
   void selectProfile(DeviceProfile profile) {
+    final activeId = ref.read(activeDeviceIdProvider);
+    if (activeId != null) {
+      ref.read(deviceProfileProvider(activeId).notifier).selectProfile(profile);
+      return;
+    }
     state = profile;
   }
 
   /// Resolves and binds a profile by model string.
   Future<void> selectByModel(String modelNumber) async {
+    final activeId = ref.read(activeDeviceIdProvider);
+    if (activeId != null) {
+      await ref
+          .read(deviceProfileProvider(activeId).notifier)
+          .selectByModel(modelNumber);
+      return;
+    }
     final resolver = ref.read(profileResolverProvider);
     final resolved = await resolver.resolveProfile(modelNumber);
     state = resolved;

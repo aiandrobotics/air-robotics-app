@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../visualizers/fabrica/fabrica_arrangement_provider.dart';
 import '../../visualizers/fabrica/fabrica_flap_canvas.dart';
 import '../../visualizers/fabrica/sequencer_programming_provider.dart';
+import 'preset_grid_widget.dart';
 
 enum _UnsavedSwitchAction { cancel, discard, saveAndSwitch }
 
@@ -105,6 +106,62 @@ class _TimelineSequencerWidgetState
     if (activeChannels.isEmpty) return false;
     return _steps.any(
       (step) => step.motorIds.any((id) => activeChannels.contains(id)),
+    );
+  }
+
+  Widget _buildStatusBanner(BuildContext context) {
+    final colors = AppColors.of(context);
+    final isSuccess = _statusColor == colors.emerald;
+    final isError = _statusColor == colors.crimson;
+    final isWarning = _statusColor == colors.amber;
+    final icon = isSuccess
+        ? Icons.check_circle_rounded
+        : isError
+            ? Icons.error_rounded
+            : isWarning
+                ? Icons.warning_amber_rounded
+                : Icons.info_outline_rounded;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: _statusColor.withValues(alpha: 0.14),
+        borderRadius: AppTokens.borderRadiusSm,
+        border: Border.all(
+          color: _statusColor.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: _statusColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _statusMessage!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: _statusColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () => setState(() => _statusMessage = null),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Icon(
+                Icons.close,
+                size: 16,
+                color: _statusColor.withValues(alpha: 0.8),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -430,6 +487,57 @@ class _TimelineSequencerWidgetState
         'Saved successfully to Button $slot',
         color: AppColors.of(context).emerald,
       );
+      final colors = AppColors.of(context);
+      final customName = ref.read(presetNamesProvider)[slot];
+      final slotLabel = customName != null && customName.isNotEmpty
+          ? 'Button $slot ($customName)'
+          : 'Button $slot';
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: AppTokens.borderRadiusMd,
+            ),
+            backgroundColor: colors.emerald,
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$slotLabel Saved!',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const Text(
+                        'Routine saved to robot memory.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       return true;
     } catch (e) {
       if (!mounted) return false;
@@ -437,6 +545,38 @@ class _TimelineSequencerWidgetState
         'Failed to save to robot: $e',
         color: AppColors.of(context).crimson,
       );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: AppTokens.borderRadiusMd,
+            ),
+            backgroundColor: AppColors.of(context).crimson,
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Failed to save Button $slot: $e',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       return false;
     } finally {
       if (mounted) setState(() => _isBusy = false);
@@ -447,7 +587,17 @@ class _TimelineSequencerWidgetState
     BuildContext context,
     AppLocalizations? l10n,
     SequencerProgrammingState seqState,
+    Map<int, AirPreset> presetsById,
+    Map<int, String> customNames,
+    Map<int, int> customColors,
   ) {
+    final selectedSlot = seqState.selectedButtonId;
+    final presetLabel = presetsById[selectedSlot]?.label ??
+        (l10n?.buttonNumber(selectedSlot) ?? 'Button $selectedSlot');
+    final customizeTooltip = l10n?.customizePresetTitle(presetLabel) ??
+        'Customize $presetLabel';
+    final selectedColor = _buttonColor(context, selectedSlot, customColors);
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -499,6 +649,51 @@ class _TimelineSequencerWidgetState
             ],
           ),
         ),
+        Tooltip(
+          message: customizeTooltip,
+          child: InkWell(
+            onTap: _isBusy
+                ? null
+                : () => _showCustomizeButtonDialog(
+                      context,
+                      selectedSlot,
+                      presetLabel,
+                      customNames[selectedSlot] ?? '',
+                      customColors[selectedSlot],
+                    ),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: selectedColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selectedColor.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.edit_outlined,
+                    size: 13,
+                    color: selectedColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Edit ${l10n?.buttonNumber(selectedSlot) ?? 'Button $selectedSlot'}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.of(context).textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
         PopupMenuButton<String>(
           tooltip: l10n?.loadTemplate ?? 'Load Template',
           padding: EdgeInsets.zero,
@@ -533,6 +728,31 @@ class _TimelineSequencerWidgetState
     );
   }
 
+  Future<void> _showCustomizeButtonDialog(
+    BuildContext context,
+    int slot,
+    String presetLabel,
+    String currentName,
+    int? currentColorValue,
+  ) async {
+    final result = await showDialog<_PresetCustomizationResult>(
+      context: context,
+      builder: (dialogContext) => _CustomizePresetDialog(
+        presetLabel: presetLabel,
+        initialName: currentName,
+        initialColorValue: currentColorValue,
+      ),
+    );
+    if (result != null) {
+      await ref
+          .read(presetNamesProvider.notifier)
+          .renamePreset(slot, result.name);
+      await ref
+          .read(presetColorsProvider.notifier)
+          .setPresetColor(slot, result.colorValue);
+    }
+  }
+
   Widget _buildButtonSelectorBar(
     BuildContext context,
     Map<int, AirPreset> presetsById,
@@ -549,15 +769,28 @@ class _TimelineSequencerWidgetState
           for (int slot = 1; slot <= 4; slot++) ...[
             if (slot > 1) const SizedBox(width: 6),
             Expanded(
-              child: _SequencerButtonTile(
-                key: Key('sequencer_button_$slot'),
-                slot: slot,
-                name: _buttonDisplayName(slot, presetsById, customNames, l10n),
-                buttonColor: _buttonColor(context, slot, customColors),
-                isSelected: selectedSlot == slot,
-                isDirty: selectedSlot == slot && seqState.isDirty,
-                enabled: !_isBusy,
-                onTap: () => _onSelectButton(slot),
+              child: Builder(
+                builder: (context) {
+                  final presetLabel = presetsById[slot]?.label ??
+                      (l10n?.buttonNumber(slot) ?? 'Button $slot');
+                  return _SequencerButtonTile(
+                    key: Key('sequencer_button_$slot'),
+                    slot: slot,
+                    name: _buttonDisplayName(slot, presetsById, customNames, l10n),
+                    buttonColor: _buttonColor(context, slot, customColors),
+                    isSelected: selectedSlot == slot,
+                    isDirty: selectedSlot == slot && seqState.isDirty,
+                    enabled: !_isBusy,
+                    onCustomize: () => _showCustomizeButtonDialog(
+                      context,
+                      slot,
+                      presetLabel,
+                      customNames[slot] ?? '',
+                      customColors[slot],
+                    ),
+                    onTap: () => _onSelectButton(slot),
+                  );
+                },
               ),
             ),
           ],
@@ -926,7 +1159,14 @@ class _TimelineSequencerWidgetState
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildHeaderRow(context, l10n, seqState),
+                    _buildHeaderRow(
+                      context,
+                      l10n,
+                      seqState,
+                      presetsById,
+                      customNames,
+                      customColors,
+                    ),
                     const SizedBox(height: 6),
                     _buildButtonSelectorBar(
                       context,
@@ -937,18 +1177,8 @@ class _TimelineSequencerWidgetState
                       seqState,
                     ),
                     if (_statusMessage != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        _statusMessage!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontFamily: 'monospace',
-                          color: _statusColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      const SizedBox(height: 8),
+                      _buildStatusBanner(context),
                     ],
                     if (widget.showEmbeddedFlapMap) ...[
                       const SizedBox(height: 8),
@@ -1019,7 +1249,14 @@ class _TimelineSequencerWidgetState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeaderRow(context, l10n, seqState),
+            _buildHeaderRow(
+              context,
+              l10n,
+              seqState,
+              presetsById,
+              customNames,
+              customColors,
+            ),
             const SizedBox(height: AppTokens.space8),
             _buildButtonSelectorBar(
               context,
@@ -1031,15 +1268,7 @@ class _TimelineSequencerWidgetState
             ),
             if (_statusMessage != null) ...[
               const SizedBox(height: 8),
-              Text(
-                _statusMessage!,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontFamily: 'monospace',
-                  color: _statusColor,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              _buildStatusBanner(context),
             ],
             if (widget.showEmbeddedFlapMap) ...[
               const SizedBox(height: AppTokens.space8),
@@ -1089,6 +1318,7 @@ class _SequencerButtonTile extends StatelessWidget {
   final bool isSelected;
   final bool isDirty;
   final bool enabled;
+  final VoidCallback onCustomize;
   final VoidCallback onTap;
 
   const _SequencerButtonTile({
@@ -1099,6 +1329,7 @@ class _SequencerButtonTile extends StatelessWidget {
     required this.isSelected,
     required this.isDirty,
     required this.enabled,
+    required this.onCustomize,
     required this.onTap,
   });
 
@@ -1122,6 +1353,7 @@ class _SequencerButtonTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: enabled ? onTap : null,
+          onLongPress: enabled ? onCustomize : null,
           borderRadius: BorderRadius.circular(10),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -1228,6 +1460,199 @@ class _SequencerButtonTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PresetCustomizationResult {
+  final String name;
+  final int? colorValue;
+
+  const _PresetCustomizationResult({
+    required this.name,
+    required this.colorValue,
+  });
+}
+
+class _CustomizePresetDialog extends StatefulWidget {
+  final String presetLabel;
+  final String initialName;
+  final int? initialColorValue;
+
+  const _CustomizePresetDialog({
+    required this.presetLabel,
+    required this.initialName,
+    required this.initialColorValue,
+  });
+
+  @override
+  State<_CustomizePresetDialog> createState() => _CustomizePresetDialogState();
+}
+
+class _CustomizePresetDialogState extends State<_CustomizePresetDialog> {
+  late final TextEditingController _controller;
+  int? _selectedColorValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+    _selectedColorValue = widget.initialColorValue;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.of(context).surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+        side: BorderSide(color: AppColors.of(context).border),
+      ),
+      title: Text(
+        AppLocalizations.of(context)?.customizePresetTitle(widget.presetLabel) ??
+            'Customize ${widget.presetLabel}',
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => Navigator.of(context).pop(
+                _PresetCustomizationResult(
+                  name: _controller.text,
+                  colorValue: _selectedColorValue,
+                ),
+              ),
+              style: TextStyle(color: AppColors.of(context).textPrimary),
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context)?.subtitleNameLabel ??
+                    'Subtitle Name',
+                hintText: AppLocalizations.of(context)?.subtitleNameHint ??
+                    'e.g. Quick Fold, Shirts, Custom...',
+                hintStyle: TextStyle(color: AppColors.of(context).textMuted),
+                border: const OutlineInputBorder(),
+                suffixIcon: _controller.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () => setState(() => _controller.clear()),
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: AppTokens.space16),
+            Text(
+              AppLocalizations.of(context)?.buttonColorLabel ?? 'Button Color',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.of(context).textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppTokens.space8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final color in kPresetButtonPalette)
+                  _ColorSwatchOption(
+                    color: color,
+                    selected: _selectedColorValue == color.toARGB32() ||
+                        (_selectedColorValue == null &&
+                            color.toARGB32() ==
+                                AppColors.of(context).cyan.toARGB32()),
+                    onTap: () {
+                      setState(() {
+                        _selectedColorValue = color.toARGB32();
+                      });
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            AppLocalizations.of(context)?.cancelButton ?? 'CANCEL',
+            style: TextStyle(color: AppColors.of(context).textSecondary),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.of(context).cyan,
+            foregroundColor: AppColors.of(context).textOnAccent,
+          ),
+          onPressed: () => Navigator.of(context).pop(
+            _PresetCustomizationResult(
+              name: _controller.text,
+              colorValue: _selectedColorValue,
+            ),
+          ),
+          child: Text(AppLocalizations.of(context)?.saveButton ?? 'SAVE'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ColorSwatchOption extends StatelessWidget {
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ColorSwatchOption({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final checkColor =
+        color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color,
+          border: Border.all(
+            color: selected
+                ? AppColors.of(context).textPrimary
+                : Colors.transparent,
+            width: 2.5,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.55),
+                    blurRadius: 8,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : null,
+        ),
+        child: selected
+            ? Icon(Icons.check, size: 18, color: checkColor)
+            : null,
       ),
     );
   }

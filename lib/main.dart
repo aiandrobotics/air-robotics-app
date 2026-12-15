@@ -19,8 +19,7 @@ void main() async {
   runApp(const ProviderScope(child: AirRoboticsApp()));
 }
 // coverage:ignore-end
-
-/// Root widget for the AIR Robotics mobile companion.
+// Root widget for the AIR Robotics mobile companion.
 class AirRoboticsApp extends ConsumerWidget {
   const AirRoboticsApp({super.key});
 

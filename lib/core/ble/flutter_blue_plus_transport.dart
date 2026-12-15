@@ -23,8 +23,12 @@ class FlutterBluePlusTransport implements BleTransport {
   StreamSubscription<BluetoothConnectionState>? _deviceStateSub;
   Future<bool>? _inFlightBond;
 
-  FlutterBluePlusTransport() {
-    _scanSub = FlutterBluePlus.scanResults.listen(_onNativeScanResults);
+  final bool enableScanning;
+
+  FlutterBluePlusTransport({this.enableScanning = true}) {
+    if (enableScanning) {
+      _scanSub = FlutterBluePlus.scanResults.listen(_onNativeScanResults);
+    }
   }
 
   @override

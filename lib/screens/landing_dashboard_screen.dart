@@ -77,9 +77,6 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
   }
 
   Future<void> _checkAndAutoConnect(List<DiscoveredRobot> discoveredList) async {
-    final manager = ref.read(bleConnectionManagerProvider);
-    if (manager.currentState != BleConnectionState.disconnected) return;
-    if (manager.isManualDisconnect) return;
     if (_isAutoConnecting) return;
 
     _isAutoConnecting = true;
@@ -97,7 +94,13 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
       candidate ??= discoveredList.where((d) => registeredMap.containsKey(d.id)).firstOrNull;
 
       if (candidate != null && mounted) {
+        final manager = ref.read(deviceConnectionManagerProvider(candidate.id));
+        if (manager.currentState != BleConnectionState.disconnected) return;
+        if (manager.isManualDisconnect) return;
+
         await manager.connect(candidate);
+        ref.read(connectedDeviceIdsProvider.notifier).add(candidate.id);
+        ref.read(activeDeviceIdProvider.notifier).select(candidate.id);
         await ref.read(fleetStorageProvider).setLastConnectedRobotId(candidate.id);
       }
     } catch (_) {
@@ -111,11 +114,13 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
 
   Future<void> _connectToDiscoveredRobot(DiscoveredRobot robot) async {
     setState(() => _connectingDeviceId = robot.id);
-    ref.read(bleConnectionManagerProvider).resetManualDisconnect();
+    final manager = ref.read(deviceConnectionManagerProvider(robot.id));
+    manager.resetManualDisconnect();
     try {
       await ref.read(bleScannerProvider).stopScan();
-      final manager = ref.read(bleConnectionManagerProvider);
       await manager.connect(robot);
+      ref.read(connectedDeviceIdsProvider.notifier).add(robot.id);
+      ref.read(activeDeviceIdProvider.notifier).select(robot.id);
       await ref.read(fleetStorageProvider).setLastConnectedRobotId(robot.id);
 
       // Auto-register newly connected robot in user's saved fleet
@@ -160,9 +165,9 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
 
   Future<void> _connectToRegisteredRobot(RegisteredRobot registered, DiscoveredRobot? liveMatch) async {
     setState(() => _connectingDeviceId = registered.id);
-    ref.read(bleConnectionManagerProvider).resetManualDisconnect();
+    final manager = ref.read(deviceConnectionManagerProvider(registered.id));
+    manager.resetManualDisconnect();
     try {
-      final manager = ref.read(bleConnectionManagerProvider);
       final candidate = liveMatch ??
           DiscoveredRobot(
             id: registered.id,
@@ -173,6 +178,8 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
             lastSeen: DateTime.now(),
           );
       await manager.connect(candidate);
+      ref.read(connectedDeviceIdsProvider.notifier).add(registered.id);
+      ref.read(activeDeviceIdProvider.notifier).select(registered.id);
       await ref.read(fleetStorageProvider).setLastConnectedRobotId(registered.id);
       ref.read(isViewingDeviceProvider.notifier).openDevice();
     } catch (e) {
@@ -215,7 +222,7 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
               foregroundColor: Colors.white,
             ),
             onPressed: () async {
-              final manager = ref.read(bleConnectionManagerProvider);
+              final manager = ref.read(deviceConnectionManagerProvider(robot.id));
               final fleetStorage = ref.read(fleetStorageProvider);
               final robotsNotifier = ref.read(registeredRobotsProvider.notifier);
               final profileStorage = ref.read(profileStorageProvider);
@@ -223,9 +230,10 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
               final presetColorsNotifier = ref.read(presetColorsProvider.notifier);
               final arrangementNotifier = ref.read(fabricaArrangementProvider.notifier);
 
-              if (manager.connectedRobot?.id == robot.id) {
+              if (manager.currentState != BleConnectionState.disconnected) {
                 await manager.disconnect();
               }
+              ref.read(connectedDeviceIdsProvider.notifier).remove(robot.id);
               final lastId = await fleetStorage.getLastConnectedRobotId();
               if (lastId == robot.id) {
                 await fleetStorage.setLastConnectedRobotId(null);
@@ -698,12 +706,11 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
     required DiscoveredRobot? liveMatch,
     required bool isConnecting,
   }) {
-    final manager = ref.read(bleConnectionManagerProvider);
-    final connStateAsync = ref.watch(bleConnectionStateProvider);
+    final manager = ref.read(deviceConnectionManagerProvider(robot.id));
+    final connStateAsync = ref.watch(deviceConnectionStateProvider(robot.id));
     final connState = connStateAsync.value ?? manager.currentState;
-    final isConnected = (connState == BleConnectionState.ready ||
-            connState == BleConnectionState.connected) &&
-        manager.connectedRobot?.id == robot.id;
+    final isConnected = connState == BleConnectionState.ready ||
+        connState == BleConnectionState.connected;
     final isInRange = liveMatch != null || isConnected;
     final rssi = liveMatch?.smoothedRssi;
     final isFabrica = robot.modelNumber.toLowerCase().contains('fabrica') ||
@@ -746,6 +753,7 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
               ? null
               : () {
                   if (isConnected) {
+                    ref.read(activeDeviceIdProvider.notifier).select(robot.id);
                     ref.read(isViewingDeviceProvider.notifier).openDevice();
                   } else {
                     _connectToRegisteredRobot(robot, liveMatch);

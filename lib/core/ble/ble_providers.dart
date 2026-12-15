@@ -5,13 +5,31 @@ import 'ble_scanner.dart';
 import 'ble_transport_interface.dart';
 import 'flutter_blue_plus_transport.dart';
 
-/// Provider for the active BLE Transport layer.
+/// Shared/base BLE Transport layer used for scanning and as a test override point.
 ///
 /// Can be overridden in test environments using `ProviderScope(overrides: [...])`.
 final bleTransportProvider = Provider<BleTransport>((ref) {
   final transport = FlutterBluePlusTransport();
   ref.onDispose(() => transport.dispose());
   return transport;
+});
+
+/// Factory producing a dedicated [BleTransport] instance per connected [deviceId].
+///
+/// In production, each device gets its own [FlutterBluePlusTransport] so multiple
+/// robots can be connected simultaneously without sharing GATT state.
+/// In single-device tests that override [bleTransportProvider] with a mock,
+/// falls back to the overridden transport unless [bleTransportFactoryProvider]
+/// is itself overridden.
+final bleTransportFactoryProvider =
+    Provider<BleTransport Function(String deviceId)>((ref) {
+  final baseTransport = ref.watch(bleTransportProvider);
+  return (String deviceId) {
+    if (baseTransport is FlutterBluePlusTransport) {
+      return FlutterBluePlusTransport(enableScanning: false);
+    }
+    return baseTransport;
+  };
 });
 
 /// Provider for the BLE Scanner with prefix filtering and RSSI smoothing.
@@ -35,8 +53,106 @@ final isScanningProvider = StreamProvider.autoDispose<bool>((ref) {
   return scanner.isScanningStream;
 });
 
-/// Provider for the Connection Lifecycle Manager.
+/// Notifier tracking the currently focused/active connected device ID in the UI.
+class ActiveDeviceIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String? deviceId) {
+    state = deviceId;
+  }
+}
+
+final activeDeviceIdProvider =
+    NotifierProvider<ActiveDeviceIdNotifier, String?>(
+  ActiveDeviceIdNotifier.new,
+);
+
+/// Notifier tracking all device IDs that currently have an active or in-flight
+/// BLE connection lifecycle.
+class ConnectedDeviceIdsNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() => const [];
+
+  void add(String deviceId) {
+    if (!state.contains(deviceId)) {
+      state = [...state, deviceId];
+    }
+  }
+
+  void remove(String deviceId) {
+    if (state.contains(deviceId)) {
+      state = state.where((id) => id != deviceId).toList();
+    }
+  }
+
+  void clear() {
+    state = const [];
+  }
+}
+
+final connectedDeviceIdsProvider =
+    NotifierProvider<ConnectedDeviceIdsNotifier, List<String>>(
+  ConnectedDeviceIdsNotifier.new,
+);
+
+/// Per-device BLE transport provider keyed by [deviceId].
+final deviceTransportProvider =
+    Provider.family<BleTransport, String>((ref, deviceId) {
+  final baseTransport = ref.watch(bleTransportProvider);
+  final factory = ref.watch(bleTransportFactoryProvider);
+  final transport = factory(deviceId);
+  ref.onDispose(() {
+    if (!identical(transport, baseTransport)) {
+      transport.dispose();
+    }
+  });
+  return transport;
+});
+
+/// Per-device [BleConnectionManager] keyed by [deviceId].
+final deviceConnectionManagerProvider =
+    Provider.family<BleConnectionManager, String>((ref, deviceId) {
+  final transport = ref.watch(deviceTransportProvider(deviceId));
+  final manager = BleConnectionManager(transport: transport);
+
+  final sub = manager.stateStream.listen((connState) {
+    if (connState == BleConnectionState.disconnected) {
+      ref.read(connectedDeviceIdsProvider.notifier).remove(deviceId);
+      if (ref.read(activeDeviceIdProvider) == deviceId) {
+        final remaining = ref.read(connectedDeviceIdsProvider);
+        ref
+            .read(activeDeviceIdProvider.notifier)
+            .select(remaining.isNotEmpty ? remaining.first : null);
+      }
+    } else if (connState != BleConnectionState.scanning) {
+      ref.read(connectedDeviceIdsProvider.notifier).add(deviceId);
+    }
+  });
+
+  ref.onDispose(() {
+    sub.cancel();
+    manager.dispose();
+  });
+  return manager;
+});
+
+/// Per-device connection state stream keyed by [deviceId].
+final deviceConnectionStateProvider =
+    StreamProvider.family<BleConnectionState, String>((ref, deviceId) {
+  final manager = ref.watch(deviceConnectionManagerProvider(deviceId));
+  return manager.stateStream;
+});
+
+/// Provider for the active device's Connection Lifecycle Manager.
+///
+/// Delegates to [deviceConnectionManagerProvider] when [activeDeviceIdProvider]
+/// is set; otherwise provides a fallback manager bound to [bleTransportProvider].
 final bleConnectionManagerProvider = Provider<BleConnectionManager>((ref) {
+  final activeId = ref.watch(activeDeviceIdProvider);
+  if (activeId != null) {
+    return ref.watch(deviceConnectionManagerProvider(activeId));
+  }
   final transport = ref.watch(bleTransportProvider);
   final manager = BleConnectionManager(transport: transport);
   ref.onDispose(() => manager.dispose());
@@ -65,12 +181,18 @@ final selectedRobotProvider =
   SelectedRobotNotifier.new,
 );
 
-/// Notifier managing whether the user is actively viewing the connected device profile
+/// Notifier managing whether the user is actively viewing a connected device profile
 /// or navigating the home dashboard.
 class ViewingDeviceNotifier extends Notifier<bool> {
   @override
   bool build() {
-    ref.listen<AsyncValue<BleConnectionState>>(bleConnectionStateProvider, (prev, next) {
+    ref.listen<String?>(activeDeviceIdProvider, (prev, next) {
+      if (next == null && prev != null) {
+        state = false;
+      }
+    });
+    ref.listen<AsyncValue<BleConnectionState>>(bleConnectionStateProvider,
+        (prev, next) {
       if (next.value == BleConnectionState.disconnected) {
         state = false;
       }
@@ -84,4 +206,3 @@ class ViewingDeviceNotifier extends Notifier<bool> {
 
 final isViewingDeviceProvider =
     NotifierProvider<ViewingDeviceNotifier, bool>(ViewingDeviceNotifier.new);
-

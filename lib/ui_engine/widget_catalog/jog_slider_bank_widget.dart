@@ -8,7 +8,6 @@ import '../../core/protocol/protocol_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../l10n/app_localizations.dart';
-import '../../visualizers/fabrica/fabrica_arrangement_provider.dart';
 
 /// Bank of throttled actuator calibration sliders commanding physical servos
 /// with 50ms rate-limiting to prevent radio link congestion.
@@ -78,28 +77,21 @@ class _JogSliderBankWidgetState extends ConsumerState<JogSliderBankWidget> {
     final packet =
         telemetryAsync.value ?? ref.read(telemetryBusProvider).latestPacket;
 
-    final isFabrica = activeProfile.modelNumber.toLowerCase().contains('fabrica');
-    final arrangement = ref.watch(fabricaArrangementProvider);
     final profileByChannel = {
       for (final a in activeProfile.actuators) a.channel: a,
     };
-    final actuators = (isFabrica
-            ? arrangement.motorizedPanels.map((p) {
-                final ch = p.motorChannel ?? 0;
-                final base = profileByChannel[ch];
-                final flapNum = arrangement.flapNumberForPanel(p.id);
-                return AirActuator(
-                  channel: ch,
-                  name: '#$flapNum',
-                  role: base?.role ?? 'motorized_flap',
-                  minLimit: base?.minLimit ?? 0.0,
-                  maxLimit: base?.maxLimit ?? 180.0,
-                  defaultAngle: base?.defaultAngle ?? 0.0,
-                  inverted: base?.inverted ?? false,
-                );
-              }).toList()
-            : List<AirActuator>.from(activeProfile.actuators))
-        ..sort((a, b) => a.channel.compareTo(b.channel));
+    final actuators = List<AirActuator>.generate(16, (ch) {
+      final base = profileByChannel[ch];
+      return AirActuator(
+        channel: ch,
+        name: 'Channel ${ch + 1}',
+        role: base?.role ?? 'servo',
+        minLimit: base?.minLimit ?? 0.0,
+        maxLimit: base?.maxLimit ?? 180.0,
+        defaultAngle: base?.defaultAngle ?? 0.0,
+        inverted: base?.inverted ?? false,
+      );
+    });
     final actualAngles = packet?.channelAngles ?? List<int>.filled(16, 0);
 
     return Column(
@@ -177,39 +169,15 @@ class _JogSliderBankWidgetState extends ConsumerState<JogSliderBankWidget> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Flexible(
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.of(context).surfaceHighlight,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                AppLocalizations.of(context)
-                                        ?.channelNumber(channel + 1) ??
-                                    'Channel ${channel + 1}',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.of(context).cyan,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppTokens.space8),
-                            Flexible(
-                              child: Text(
-                                actuator.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          AppLocalizations.of(context)
+                                  ?.channelNumber(channel + 1) ??
+                              'Channel ${channel + 1}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                       Row(

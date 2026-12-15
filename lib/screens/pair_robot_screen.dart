@@ -61,9 +61,11 @@ class _PairRobotScreenState extends ConsumerState<PairRobotScreen>
       // 1. Explicitly stop scanning so radio is completely dedicated to GATT link
       await ref.read(bleScannerProvider).stopScan();
 
-      final manager = ref.read(bleConnectionManagerProvider);
+      final manager = ref.read(deviceConnectionManagerProvider(robot.id));
       manager.resetManualDisconnect();
       await manager.connect(robot);
+      ref.read(connectedDeviceIdsProvider.notifier).add(robot.id);
+      ref.read(activeDeviceIdProvider.notifier).select(robot.id);
       await ref.read(fleetStorageProvider).setLastConnectedRobotId(robot.id);
 
       // Save to registered fleet
@@ -76,6 +78,7 @@ class _PairRobotScreenState extends ConsumerState<PairRobotScreen>
       await ref.read(registeredRobotsProvider.notifier).addRobot(registeredRobot);
 
       if (mounted) {
+        ref.read(isViewingDeviceProvider.notifier).openDevice();
         // Pop pairing flow back to root shell, where connection ready state
         // dynamically presents the robot's control profile.
         Navigator.of(context).popUntil((route) => route.isFirst);

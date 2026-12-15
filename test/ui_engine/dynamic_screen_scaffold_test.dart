@@ -142,8 +142,9 @@ void main() {
       expect(find.text('SERVO MANUAL JOG'), findsOneWidget);
       expect(find.text('Channel 1'), findsOneWidget);
       expect(find.text('Channel 2'), findsOneWidget);
-      expect(find.text('#1'), findsOneWidget);
-      expect(find.text('#7'), findsOneWidget);
+      expect(find.text('Channel 16'), findsOneWidget);
+      expect(find.text('#1'), findsNothing);
+      expect(find.text('#7'), findsNothing);
 
       // Switch to Diagnostics tab inside Debug Panel
       await tester.tap(find.text('Diagnostics'));

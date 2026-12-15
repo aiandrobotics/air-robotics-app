@@ -92,13 +92,6 @@ class PresetGridWidget extends ConsumerWidget {
               progressPct: isActive ? progressPct : 0,
               currentStep: isActive ? currentStep : 0,
               totalSteps: isActive ? totalSteps : 0,
-              onCustomize: () => _showCustomizePresetDialog(
-                context,
-                ref,
-                preset,
-                customName,
-                customColorValue,
-              ),
               onTap: () async {
                 try {
                   if (isActive) {
@@ -119,207 +112,6 @@ class PresetGridWidget extends ConsumerWidget {
       ],
     );
   }
-
-  Future<void> _showCustomizePresetDialog(
-    BuildContext context,
-    WidgetRef ref,
-    AirPreset preset,
-    String currentName,
-    int? currentColorValue,
-  ) async {
-    final result = await showDialog<_PresetCustomizationResult>(
-      context: context,
-      builder: (dialogContext) => _CustomizePresetDialog(
-        presetLabel: preset.label,
-        initialName: currentName,
-        initialColorValue: currentColorValue,
-      ),
-    );
-    if (result != null) {
-      await ref
-          .read(presetNamesProvider.notifier)
-          .renamePreset(preset.id, result.name);
-      await ref
-          .read(presetColorsProvider.notifier)
-          .setPresetColor(preset.id, result.colorValue);
-    }
-  }
-}
-
-class _PresetCustomizationResult {
-  final String name;
-  final int? colorValue;
-
-  const _PresetCustomizationResult({
-    required this.name,
-    required this.colorValue,
-  });
-}
-
-class _CustomizePresetDialog extends StatefulWidget {
-  final String presetLabel;
-  final String initialName;
-  final int? initialColorValue;
-
-  const _CustomizePresetDialog({
-    required this.presetLabel,
-    required this.initialName,
-    required this.initialColorValue,
-  });
-
-  @override
-  State<_CustomizePresetDialog> createState() => _CustomizePresetDialogState();
-}
-
-class _CustomizePresetDialogState extends State<_CustomizePresetDialog> {
-  late final TextEditingController _controller;
-  int? _selectedColorValue;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialName);
-    _selectedColorValue = widget.initialColorValue;
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.of(context).surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-        side: BorderSide(color: AppColors.of(context).border),
-      ),
-      title: Text(
-        AppLocalizations.of(context)?.customizePresetTitle(widget.presetLabel) ??
-            'Customize ${widget.presetLabel}',
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              style: TextStyle(color: AppColors.of(context).textPrimary),
-              decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)?.subtitleNameLabel ?? 'Subtitle Name',
-                hintText: AppLocalizations.of(context)?.subtitleNameHint ?? 'e.g. Quick Fold, Shirts, Custom...',
-                hintStyle: TextStyle(color: AppColors.of(context).textMuted),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: AppTokens.space16),
-            Text(
-              AppLocalizations.of(context)?.buttonColorLabel ?? 'Button Color',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppColors.of(context).textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppTokens.space8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final color in kPresetButtonPalette)
-                  _ColorSwatchOption(
-                    color: color,
-                    selected: _selectedColorValue == color.toARGB32() ||
-                        (_selectedColorValue == null &&
-                            color.toARGB32() == AppColors.of(context).cyan.toARGB32()),
-                    onTap: () {
-                      setState(() {
-                        _selectedColorValue = color.toARGB32();
-                      });
-                    },
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            AppLocalizations.of(context)?.cancelButton ?? 'CANCEL',
-            style: TextStyle(color: AppColors.of(context).textSecondary),
-          ),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.of(context).cyan,
-            foregroundColor: AppColors.of(context).textOnAccent,
-          ),
-          onPressed: () => Navigator.of(context).pop(
-            _PresetCustomizationResult(
-              name: _controller.text,
-              colorValue: _selectedColorValue,
-            ),
-          ),
-          child: Text(AppLocalizations.of(context)?.saveButton ?? 'SAVE'),
-        ),
-      ],
-    );
-  }
-}
-
-class _ColorSwatchOption extends StatelessWidget {
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ColorSwatchOption({
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final checkColor =
-        color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
-    return InkWell(
-      onTap: onTap,
-      customBorder: const CircleBorder(),
-      child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color,
-          border: Border.all(
-            color: selected
-                ? AppColors.of(context).textPrimary
-                : Colors.transparent,
-            width: 2.5,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.55),
-                    blurRadius: 8,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : null,
-        ),
-        child: selected
-            ? Icon(Icons.check, size: 18, color: checkColor)
-            : null,
-      ),
-    );
-  }
 }
 
 class _PresetCard extends StatelessWidget {
@@ -331,7 +123,6 @@ class _PresetCard extends StatelessWidget {
   final int progressPct;
   final int currentStep;
   final int totalSteps;
-  final VoidCallback onCustomize;
   final VoidCallback onTap;
 
   const _PresetCard({
@@ -343,7 +134,6 @@ class _PresetCard extends StatelessWidget {
     required this.progressPct,
     required this.currentStep,
     required this.totalSteps,
-    required this.onCustomize,
     required this.onTap,
   });
 
@@ -385,32 +175,10 @@ class _PresetCard extends StatelessWidget {
               width: isActive ? 2 : 1,
             ),
           ),
-          child: Stack(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Positioned(
-                top: 0,
-                right: 0,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
-                  ),
-                  icon: Icon(
-                    Icons.edit_outlined,
-                    size: 16,
-                    color: AppColors.of(context).textSecondary,
-                  ),
-                  tooltip: AppLocalizations.of(context)?.customizePresetTitle(preset.label) ??
-                      'Customize ${preset.label}',
-                  onPressed: onCustomize,
-                ),
-              ),
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
                   const SizedBox(height: 6),
                   Expanded(
                     child: Center(
@@ -519,8 +287,6 @@ class _PresetCard extends StatelessWidget {
                     ),
                   ],
                 ],
-              ),
-            ],
           ),
         ),
       ),

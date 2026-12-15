@@ -671,5 +671,52 @@ void main() {
         equals(actionBarY),
       );
     });
+
+    testWidgets(
+        'tapping edit icon on top button opens customization dialog to rename and pick button color',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(createTestWidget(container: container));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Button 1'), findsOneWidget);
+      await tester.tap(find.text('Edit Button 1'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Customize Button 1'), findsOneWidget);
+      expect(find.text('Button Color'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Quick Shirts');
+      // Select the 4th color swatch (emerald) inside the dialog
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(InkWell),
+            )
+            .at(3),
+      );
+      await tester.tap(find.text('SAVE'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Quick Shirts'), findsOneWidget);
+      expect(container.read(presetNamesProvider)[1], 'Quick Shirts');
+      expect(container.read(presetColorsProvider)[1], isNotNull);
+
+      // Long-pressing another button tile directly opens customization for that slot
+      await tester.longPress(find.byKey(const Key('sequencer_button_2')));
+      await tester.pumpAndSettle();
+      expect(find.text('Customize Button 2'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Work Polo');
+      await tester.tap(find.text('SAVE'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Work Polo'), findsOneWidget);
+      expect(container.read(presetNamesProvider)[2], 'Work Polo');
+    });
   });
 }

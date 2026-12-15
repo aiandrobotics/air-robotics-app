@@ -104,21 +104,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('SERVO MANUAL JOG'), findsOneWidget);
-      expect(find.text('#1'), findsOneWidget);
-      expect(find.text('#7'), findsOneWidget);
-      expect(find.text('#6'), findsOneWidget);
-      expect(find.text('#12'), findsOneWidget);
+      expect(find.text('#1'), findsNothing);
+      expect(find.text('#7'), findsNothing);
+      expect(find.text('#6'), findsNothing);
+      expect(find.text('#12'), findsNothing);
       expect(find.textContaining('Left Flap'), findsNothing);
       expect(find.text('HOME'), findsNothing);
 
-      // Verify calibration rows are ordered by channel (Channel 1 -> Channel 2 -> Channel 3 -> Channel 4)
-      final ch1Y = tester.getTopLeft(find.text('Channel 1')).dy;
-      final ch2Y = tester.getTopLeft(find.text('Channel 2')).dy;
-      final ch3Y = tester.getTopLeft(find.text('Channel 3')).dy;
-      final ch4Y = tester.getTopLeft(find.text('Channel 4')).dy;
-      expect(ch1Y, lessThan(ch2Y));
-      expect(ch2Y, lessThan(ch3Y));
-      expect(ch3Y, lessThan(ch4Y));
+      // Verify all 16 channels are rendered in order (Channel 1 -> Channel 16)
+      double? prevY;
+      for (int i = 1; i <= 16; i++) {
+        final finder = find.text('Channel $i');
+        expect(finder, findsOneWidget);
+        final textWidget = tester.widget<Text>(finder);
+        expect(textWidget.style?.fontWeight, FontWeight.bold);
+        final currentY = tester.getTopLeft(finder).dy;
+        if (prevY != null) {
+          expect(prevY, lessThan(currentY));
+        }
+        prevY = currentY;
+      }
+      expect(find.byType(Slider), findsNWidgets(16));
 
       expect(find.text('(45°)'), findsOneWidget);
       expect(find.text('(90°)'), findsOneWidget);

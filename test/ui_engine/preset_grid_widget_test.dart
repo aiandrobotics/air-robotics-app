@@ -211,7 +211,7 @@ void main() {
       expect(find.text('ERASE PRESETS'), findsNothing);
     });
 
-    testWidgets('rename button updates preset subtitle and persists custom name',
+    testWidgets('does not render edit/rename icon on preset cards in Control',
         (tester) async {
       final container = ProviderContainer(
         overrides: [
@@ -245,27 +245,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Customize Button 1'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Customize Button 1'), findsOneWidget);
-      expect(find.text('Button Color'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'Quick Shirts');
-      // Select the 4th color swatch (emerald) inside the dialog
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(AlertDialog),
-              matching: find.byType(InkWell),
-            )
-            .at(3),
-      );
-      await tester.tap(find.text('SAVE'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('1'), findsOneWidget);
-      expect(find.text('Quick Shirts'), findsOneWidget);
-      expect(container.read(presetColorsProvider)[1], isNotNull);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      expect(find.byTooltip('Customize Button 1'), findsNothing);
     });
   });
 }

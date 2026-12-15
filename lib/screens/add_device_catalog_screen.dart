@@ -37,11 +37,13 @@ class _AddDeviceCatalogScreenState extends ConsumerState<AddDeviceCatalogScreen>
 
   Future<void> _pairAndConnect(DiscoveredRobot robot) async {
     setState(() => _connectingDeviceId = robot.id);
-    ref.read(bleConnectionManagerProvider).resetManualDisconnect();
+    final manager = ref.read(deviceConnectionManagerProvider(robot.id));
+    manager.resetManualDisconnect();
     try {
       await ref.read(bleScannerProvider).stopScan();
-      final manager = ref.read(bleConnectionManagerProvider);
       await manager.connect(robot);
+      ref.read(connectedDeviceIdsProvider.notifier).add(robot.id);
+      ref.read(activeDeviceIdProvider.notifier).select(robot.id);
       await ref.read(fleetStorageProvider).setLastConnectedRobotId(robot.id);
 
       final registeredRobot = RegisteredRobot(
