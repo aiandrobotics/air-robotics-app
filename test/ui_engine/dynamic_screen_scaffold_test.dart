@@ -84,14 +84,17 @@ void main() {
       // Check App Bar metadata
       expect(find.text('Fabrica Cloth Folding Robot'), findsOneWidget);
 
-      // Check Bottom Navigation Destinations (Control, Sequencer, Arrangement)
+      // Check Bottom Navigation Destinations (Control, Routines, Layout, Test)
       expect(find.text('Control'), findsWidgets);
-      expect(find.text('Sequencer'), findsWidgets);
-      expect(find.text('Arrangement'), findsWidgets);
-      expect(find.text('Calibrate'), findsNothing);
+      expect(find.text('Routines'), findsWidgets);
+      expect(find.text('Layout'), findsWidgets);
+      expect(find.text('Test'), findsWidgets);
       expect(find.text('Diagnostics'), findsNothing);
 
-      // Header should only have the 3-dot menu, not individual action icons
+      // Calibrator icon button should no longer be in the AppBar
+      expect(find.byKey(const Key('device_calibrator_button')), findsNothing);
+
+      // Header should only have docs + 3-dot menu, not individual legacy action icons
       expect(find.byTooltip('Identify Robot (Pulse LED 3s)'), findsNothing);
       expect(find.byTooltip('Restore Factory Presets'), findsNothing);
       expect(find.byTooltip('Disconnect Robot'), findsNothing);
@@ -101,15 +104,15 @@ void main() {
       expect(find.text('FOLDING PRESETS'), findsOneWidget);
       expect(find.text('EMERGENCY STOP'), findsOneWidget);
 
-      // Switch to Screen 1: Sequencer (Option A fixed split workspace)
-      await tester.tap(find.text('Sequencer').last);
+      // Switch to Screen 1: Routines (Option A fixed split workspace)
+      await tester.tap(find.text('Routines').last);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('sequencer_button_1')), findsOneWidget);
       expect(find.byKey(const Key('sequencer_compact_flap_map')), findsOneWidget);
       expect(find.byKey(const Key('sequencer_steps_scroll_view')), findsOneWidget);
       expect(find.byKey(const Key('sequencer_pinned_action_bar')), findsOneWidget);
-      expect(find.text('EDIT ARRANGEMENT'), findsNothing);
+      expect(find.text('EDIT LAYOUT'), findsNothing);
       expect(find.text('CONTROLLER'), findsNothing);
       // Button bar appears above the compact flap map
       final btn1Y =
@@ -119,36 +122,40 @@ void main() {
           .dy;
       expect(btn1Y, lessThan(mapY));
 
-      // Switch to Screen 2: Arrangement (directly editable board layout)
-      await tester.tap(find.text('Arrangement').last);
+      // Switch to Screen 2: Layout (directly editable board layout)
+      await tester.tap(find.text('Layout').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('FABRICA ARRANGEMENT'), findsOneWidget);
+      expect(find.text('FABRICA LAYOUT'), findsOneWidget);
       expect(find.text('ADD PANEL'), findsOneWidget);
       expect(find.text('3/6'), findsOneWidget);
       expect(find.text('4/6'), findsOneWidget);
 
-      // Open 3-dot menu and navigate to Debug Panel (Diagnostics + Calibrate)
+      // Switch to Screen 3: Test (servo manual jog)
+      await tester.tap(find.text('Test').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('SERVO MANUAL JOG'), findsOneWidget);
+      expect(find.text('Channel 1'), findsOneWidget);
+      expect(find.text('Channel 16'), findsOneWidget);
+
+      // Open 3-dot menu and verify Debug Panel and Settings are removed
       await tester.tap(find.byTooltip('More Hardware Options'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit Fabrica Arrangement'), findsNothing);
-      await tester.tap(find.text('Debug Panel'));
+      expect(find.text('Settings'), findsNothing);
+      expect(find.text('Debug Panel'), findsNothing);
+      expect(find.text('Edit Fabrica Layout'), findsNothing);
+      // Dismiss popup menu
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Open Debug Panel from the Debug button inside Test tab
+      await tester.tap(find.byKey(const Key('test_debug_button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(DeveloperDebugScreen), findsOneWidget);
       expect(find.text('Debug Panel'), findsOneWidget);
-
-      // Calibrate tab is open by default inside Debug Panel
-      expect(find.text('SERVO MANUAL JOG'), findsOneWidget);
-      expect(find.text('Channel 1'), findsOneWidget);
-      expect(find.text('Channel 2'), findsOneWidget);
-      expect(find.text('Channel 16'), findsOneWidget);
-      expect(find.text('#1'), findsNothing);
-      expect(find.text('#7'), findsNothing);
-
-      // Switch to Diagnostics tab inside Debug Panel
-      await tester.tap(find.text('Diagnostics'));
-      await tester.pumpAndSettle();
+      expect(find.text('SERVO MANUAL JOG'), findsNothing);
       expect(find.text('LIVE TELEMETRY'), findsOneWidget);
     });
 
@@ -524,12 +531,7 @@ void main() {
       expect(find.text('Disconnect'), findsOneWidget);
       expect(find.text('Unpair Robot'), findsOneWidget);
       expect(find.text('Fabrica Factory Reset'), findsOneWidget);
-      expect(find.text('Debug Panel'), findsOneWidget);
-
-      // Debug Panel is at the end of the 3-dot menu
-      final factoryResetY = tester.getTopLeft(find.text('Fabrica Factory Reset')).dy;
-      final diagnosticsY = tester.getTopLeft(find.text('Debug Panel')).dy;
-      expect(diagnosticsY, greaterThan(factoryResetY));
+      expect(find.text('Debug Panel'), findsNothing);
 
       await tester.tap(find.text('Rename Robot'));
       await tester.pumpAndSettle();

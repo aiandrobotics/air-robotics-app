@@ -65,10 +65,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabControl => 'Control';
 
   @override
-  String get tabSequencer => 'Sequencer';
+  String get tabSequencer => 'Routines';
 
   @override
-  String get tabCalibrator => 'Calibrator';
+  String get tabCalibrator => 'Test';
 
   @override
   String get tabDiagnostics => 'Diagnostics';
@@ -338,10 +338,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopButton => 'STOP';
 
   @override
-  String get fabricaArrangementTitle => 'FABRICA ARRANGEMENT';
+  String get fabricaArrangementTitle => 'FABRICA LAYOUT';
 
   @override
-  String get editArrangement => 'EDIT ARRANGEMENT';
+  String get editArrangement => 'EDIT LAYOUT';
 
   @override
   String get addPanel => 'ADD PANEL';
@@ -390,7 +390,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get requiresMotorizedModuleWarning =>
-      'Routine requires at least one Motorized module from Fabrica Arrangement.';
+      'Routine requires at least one Motorized module from Fabrica Layout.';
 
   @override
   String get routineFull => 'ROUTINE FULL (16/16 STEPS)';
@@ -570,7 +570,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetEverythingButton => 'RESET EVERYTHING';
 
   @override
-  String get editFabricaArrangementTitle => 'Edit Fabrica Arrangement';
+  String get editFabricaArrangementTitle => 'Edit Fabrica Layout';
 
   @override
   String get doneButton => 'DONE';

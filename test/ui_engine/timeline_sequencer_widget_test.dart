@@ -120,10 +120,10 @@ void main() {
           findsOneWidget,
         );
       }
-      expect(find.text('Adult T-Shirt'), findsOneWidget);
+      expect(find.text('Routine 1'), findsOneWidget);
       expect(find.text('Work Shirts'), findsOneWidget);
-      expect(find.text('Trousers'), findsOneWidget);
-      expect(find.text('Towels'), findsOneWidget);
+      expect(find.text('Routine 3'), findsOneWidget);
+      expect(find.text('Routine 4'), findsOneWidget);
 
       // All 4 buttons are arranged horizontally in one row (same top y)
       final y1 = tester.getTopLeft(find.byKey(const Key('sequencer_button_1'))).dy;
@@ -570,7 +570,7 @@ void main() {
 
       expect(
         find.text(
-          'Routine requires at least one Motorized module from Fabrica Arrangement.',
+          'Routine requires at least one Motorized module from Fabrica Layout.',
         ),
         findsOneWidget,
       );
@@ -624,7 +624,7 @@ void main() {
       expect(btnBarY, lessThan(mapY));
       expect(mapY, lessThan(stepsY));
       expect(stepsY, lessThan(actionBarY));
-      expect(find.text('EDIT ARRANGEMENT'), findsNothing);
+      expect(find.text('EDIT LAYOUT'), findsNothing);
       expect(find.text('CONTROLLER'), findsNothing);
 
       // Tap motorized flap #6 directly on the compact map -> adds Ch 2 to Step 1 and marks dirty

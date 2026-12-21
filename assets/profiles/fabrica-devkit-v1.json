@@ -67,25 +67,25 @@
     {
       "id": 1,
       "label": "Button 1",
-      "description": "Adult T-Shirt",
+      "description": "Routine 1",
       "icon": ""
     },
     {
       "id": 2,
       "label": "Button 2",
-      "description": "Long Sleeve",
+      "description": "Routine 2",
       "icon": ""
     },
     {
       "id": 3,
       "label": "Button 3",
-      "description": "Trousers",
+      "description": "Routine 3",
       "icon": ""
     },
     {
       "id": 4,
       "label": "Button 4",
-      "description": "Towels",
+      "description": "Routine 4",
       "icon": ""
     }
   ],
@@ -103,7 +103,7 @@
     {
       "id": "screen_control",
       "title": "Control",
-      "icon": "gamepad",
+      "icon": "control",
       "widgets": [
         {
           "type": "status-banner",
@@ -124,12 +124,12 @@
     },
     {
       "id": "screen_sequencer",
-      "title": "Sequencer",
-      "icon": "tune",
+      "title": "Routines",
+      "icon": "routines",
       "widgets": [
         {
           "type": "visualizer",
-          "title": "Fabrica Arrangement",
+          "title": "Fabrica Layout",
           "props": { "visualizer_id": "fabrica-flap-grid" }
         },
         {
@@ -141,16 +141,28 @@
     },
     {
       "id": "screen_arrangement",
-      "title": "Arrangement",
-      "icon": "grid",
+      "title": "Layout",
+      "icon": "layout",
       "widgets": [
         {
           "type": "visualizer",
-          "title": "Fabrica Arrangement",
+          "title": "Fabrica Layout",
           "props": {
             "visualizer_id": "fabrica-flap-grid",
             "editable": true
           }
+        }
+      ]
+    },
+    {
+      "id": "screen_calibrator",
+      "title": "Test",
+      "icon": "calibrate",
+      "widgets": [
+        {
+          "type": "jog-slider-bank",
+          "title": "Servo Manual Jog",
+          "props": { "drag_throttle_ms": 50 }
         }
       ]
     }

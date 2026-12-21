@@ -50,7 +50,7 @@ class _FabricaFlapVisualizerWidgetState
     final title = AppLocalizations.of(context)?.fabricaArrangementTitle ??
         (widget.config.title.isNotEmpty
             ? widget.config.title.toUpperCase()
-            : 'FABRICA ARRANGEMENT');
+            : 'FABRICA LAYOUT');
 
     final selectedPanel = widget.isEditable ? arrangement.selectedPanel : null;
 
@@ -124,7 +124,7 @@ class _FabricaFlapVisualizerWidgetState
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     label: Text(
                       AppLocalizations.of(context)?.editArrangement ??
-                          'EDIT ARRANGEMENT',
+                          'EDIT LAYOUT',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -1654,7 +1654,7 @@ class FabricaArrangementEditorScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           AppLocalizations.of(context)?.editFabricaArrangementTitle ??
-              'Edit Fabrica Arrangement',
+              'Edit Fabrica Layout',
         ),
         actions: [
           TextButton(

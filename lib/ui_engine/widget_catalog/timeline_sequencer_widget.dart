@@ -226,7 +226,9 @@ class _TimelineSequencerWidgetState
     Map<int, int> customColors,
   ) {
     final value = customColors[slot];
-    return value != null ? Color(value) : AppColors.of(context).cyan;
+    return value != null
+        ? Color(value)
+        : defaultPresetButtonColor(context, slot);
   }
 
   Future<void> _loadButtonRoutine(
@@ -738,6 +740,7 @@ class _TimelineSequencerWidgetState
     final result = await showDialog<_PresetCustomizationResult>(
       context: context,
       builder: (dialogContext) => _CustomizePresetDialog(
+        slot: slot,
         presetLabel: presetLabel,
         initialName: currentName,
         initialColorValue: currentColorValue,
@@ -992,7 +995,7 @@ class _TimelineSequencerWidgetState
       ),
       child: Text(
         l10n?.requiresMotorizedModuleWarning ??
-            'Routine requires at least one Motorized module from Fabrica Arrangement.',
+            'Routine requires at least one Motorized module from Fabrica Layout.',
         style: TextStyle(
           fontSize: 11,
           color: AppColors.of(context).amber,
@@ -1476,11 +1479,13 @@ class _PresetCustomizationResult {
 }
 
 class _CustomizePresetDialog extends StatefulWidget {
+  final int slot;
   final String presetLabel;
   final String initialName;
   final int? initialColorValue;
 
   const _CustomizePresetDialog({
+    required this.slot,
     required this.presetLabel,
     required this.initialName,
     required this.initialColorValue,
@@ -1572,7 +1577,8 @@ class _CustomizePresetDialogState extends State<_CustomizePresetDialog> {
                     selected: _selectedColorValue == color.toARGB32() ||
                         (_selectedColorValue == null &&
                             color.toARGB32() ==
-                                AppColors.of(context).cyan.toARGB32()),
+                                defaultPresetButtonColor(context, widget.slot)
+                                    .toARGB32()),
                     onTap: () {
                       setState(() {
                         _selectedColorValue = color.toARGB32();

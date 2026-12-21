@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/ble/ble_providers.dart';
 import '../core/ble/ble_transport_interface.dart';
-import '../core/ble/developer_debug_screen.dart';
 import '../core/fleet/fleet_providers.dart';
 import '../core/profile/device_profile.dart';
 import '../core/profile/profile_providers.dart';
@@ -567,19 +566,6 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
                 },
               ),
             IconButton(
-              key: const Key('device_calibrator_button'),
-              icon: const Icon(Icons.build_outlined),
-              tooltip:
-                  AppLocalizations.of(context)?.tabCalibrator ?? 'Calibrate',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (context) => const DeveloperDebugScreen(),
-                  ),
-                );
-              },
-            ),
-            IconButton(
               key: const Key('device_docs_button'),
               icon: const Icon(Icons.menu_book_outlined),
               tooltip:
@@ -600,31 +586,8 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
               color: AppColors.of(context).surface,
               onSelected: (value) async {
                 switch (value) {
-                  case 'documentation':
-                    await ExternalLinks.openExternal(
-                      context,
-                      ExternalLinks.docsUrlForRobot(
-                        modelNumber: activeProfile.modelNumber,
-                        name: activeProfile.name,
-                        profileDocsUrl: activeProfile.docsUrl,
-                      ),
-                    );
-                    break;
-                  case 'home_website':
-                    await ExternalLinks.openExternal(
-                      context,
-                      ExternalLinks.homeUrl,
-                    );
-                    break;
                   case 'rename':
                     _showRenameDialog(context, effectiveRobotId, headerTitle);
-                    break;
-                  case 'diagnostics':
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => const DeveloperDebugScreen(),
-                      ),
-                    );
                     break;
                   case 'restore_presets':
                     _confirmErasePresets(context);
@@ -643,38 +606,6 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
               itemBuilder: (context) {
                 final l10n = AppLocalizations.of(context);
                 return [
-                  PopupMenuItem(
-                    value: 'documentation',
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.menu_book_outlined, size: 18, color: AppColors.of(context).cyan),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            l10n?.documentationLabel ?? 'Documentation',
-                            style: TextStyle(color: AppColors.of(context).textPrimary),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'home_website',
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.public, size: 18, color: AppColors.of(context).cyan),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            l10n?.airRoboticsHomeTitle ?? 'AIR Robotics Home',
-                            style: TextStyle(color: AppColors.of(context).textPrimary),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   PopupMenuItem(
                     value: 'rename',
                     child: Row(
@@ -750,22 +681,6 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
                           child: Text(
                             l10n?.factoryReset ?? 'Fabrica Factory Reset',
                             style: TextStyle(color: AppColors.of(context).crimson),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'diagnostics',
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.bug_report, size: 18, color: AppColors.of(context).cyan),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Debug Panel',
-                            style: TextStyle(color: AppColors.of(context).textPrimary),
                           ),
                         ),
                       ],
@@ -900,13 +815,13 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
   IconData _iconForName(String icon) {
     switch (icon.toLowerCase()) {
       case 'gamepad' || 'control':
-        return Icons.gamepad;
-      case 'tune' || 'sequencer':
-        return Icons.tune;
+        return Icons.smart_button_rounded;
+      case 'routines' || 'sequencer':
+        return Icons.format_list_numbered_rounded;
       case 'grid' || 'arrangement' || 'layout':
         return Icons.grid_view_rounded;
-      case 'build' || 'calibrate':
-        return Icons.build;
+      case 'tune' || 'build' || 'calibrate':
+        return Icons.tune_rounded;
       case 'terminal' || 'diagnostics':
         return Icons.terminal;
       default:

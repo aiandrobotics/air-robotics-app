@@ -105,10 +105,10 @@ void main() {
       expect(find.text('2'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
-      expect(find.text('Adult T-Shirt'), findsOneWidget);
-      expect(find.text('Long Sleeve'), findsOneWidget);
-      expect(find.text('Trousers'), findsOneWidget);
-      expect(find.text('Towels'), findsOneWidget);
+      expect(find.text('Routine 1'), findsOneWidget);
+      expect(find.text('Routine 2'), findsOneWidget);
+      expect(find.text('Routine 3'), findsOneWidget);
+      expect(find.text('Routine 4'), findsOneWidget);
 
       // Tap Preset 1 (round button '1')
       await tester.tap(find.text('1'));
@@ -166,7 +166,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Step 2/4 (65%)'), findsOneWidget);
+      expect(find.text('Step 2 of 4'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
       // Tapping active running preset triggers soft stop sequence (opcode 0x02)

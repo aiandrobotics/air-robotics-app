@@ -169,7 +169,7 @@ void main() {
       expect(find.text('FLAP CANVAS'), findsOneWidget);
       expect(find.text('FOLDING TIMELINE'), findsOneWidget);
       expect(find.text('LIVE 60 FPS'), findsNothing);
-      expect(find.text('EDIT ARRANGEMENT'), findsOneWidget);
+      expect(find.text('EDIT LAYOUT'), findsOneWidget);
       expect(find.text('PREVIEW ON ROBOT'), findsOneWidget);
     });
   });

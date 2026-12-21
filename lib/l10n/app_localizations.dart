@@ -369,13 +369,13 @@ abstract class AppLocalizations {
   /// No description provided for @tabSequencer.
   ///
   /// In en, this message translates to:
-  /// **'Sequencer'**
+  /// **'Routines'**
   String get tabSequencer;
 
   /// No description provided for @tabCalibrator.
   ///
   /// In en, this message translates to:
-  /// **'Calibrator'**
+  /// **'Test'**
   String get tabCalibrator;
 
   /// No description provided for @tabDiagnostics.
@@ -873,13 +873,13 @@ abstract class AppLocalizations {
   /// No description provided for @fabricaArrangementTitle.
   ///
   /// In en, this message translates to:
-  /// **'FABRICA ARRANGEMENT'**
+  /// **'FABRICA LAYOUT'**
   String get fabricaArrangementTitle;
 
   /// No description provided for @editArrangement.
   ///
   /// In en, this message translates to:
-  /// **'EDIT ARRANGEMENT'**
+  /// **'EDIT LAYOUT'**
   String get editArrangement;
 
   /// No description provided for @addPanel.
@@ -963,7 +963,7 @@ abstract class AppLocalizations {
   /// No description provided for @requiresMotorizedModuleWarning.
   ///
   /// In en, this message translates to:
-  /// **'Routine requires at least one Motorized module from Fabrica Arrangement.'**
+  /// **'Routine requires at least one Motorized module from Fabrica Layout.'**
   String get requiresMotorizedModuleWarning;
 
   /// No description provided for @routineFull.
@@ -1251,7 +1251,7 @@ abstract class AppLocalizations {
   /// No description provided for @editFabricaArrangementTitle.
   ///
   /// In en, this message translates to:
-  /// **'Edit Fabrica Arrangement'**
+  /// **'Edit Fabrica Layout'**
   String get editFabricaArrangementTitle;
 
   /// No description provided for @doneButton.

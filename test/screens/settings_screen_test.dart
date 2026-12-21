@@ -286,7 +286,7 @@ void main() {
         // Bottom navigation tabs in Bengali (Control, Sequencer, Arrangement)
         expect(find.text('নিয়ন্ত্রণ'), findsOneWidget);
         expect(find.text('সিকোয়েন্সার'), findsOneWidget);
-        expect(find.text('Arrangement'), findsOneWidget);
+        expect(find.text('Layout'), findsOneWidget);
 
         // Control tab (default index 0)
         expect(find.text('সব হোম করুন'), findsOneWidget);
@@ -306,7 +306,7 @@ void main() {
         expect(find.text('বাটনে সংরক্ষণ করুন 1'), findsOneWidget);
 
         // Switch to Arrangement tab
-        await tester.tap(find.text('Arrangement'));
+        await tester.tap(find.text('Layout'));
         await tester.pumpAndSettle();
         expect(find.text('FABRICA বিন্যাস'), findsOneWidget);
 

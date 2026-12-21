@@ -43,10 +43,11 @@ void main() {
       expect(profile.presets[3].label, equals('Button 4'));
 
       // Verify screens
-      expect(profile.screens.length, equals(3));
+      expect(profile.screens.length, equals(4));
       expect(profile.screens[0].title, equals('Control'));
-      expect(profile.screens[1].title, equals('Sequencer'));
-      expect(profile.screens[2].title, equals('Arrangement'));
+      expect(profile.screens[1].title, equals('Routines'));
+      expect(profile.screens[2].title, equals('Layout'));
+      expect(profile.screens[3].title, equals('Test'));
     });
 
     test('rejects profile with missing mandatory fields', () {

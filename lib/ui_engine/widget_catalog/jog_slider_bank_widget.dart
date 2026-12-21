@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ble/developer_debug_screen.dart';
 import '../../core/profile/device_profile.dart';
 import '../../core/profile/profile_providers.dart';
 import '../../core/protocol/protocol_providers.dart';
@@ -100,38 +101,65 @@ class _JogSliderBankWidgetState extends ConsumerState<JogSliderBankWidget> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              AppLocalizations.of(context)?.servoManualJog ??
-                  (widget.config.title.isNotEmpty
-                      ? widget.config.title.toUpperCase()
-                      : 'SERVO MANUAL JOG'),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppColors.of(context).cyan,
-                letterSpacing: 0.8,
+            Flexible(
+              child: Text(
+                AppLocalizations.of(context)?.servoManualJog ??
+                    (widget.config.title.isNotEmpty
+                        ? widget.config.title.toUpperCase()
+                        : 'SERVO MANUAL JOG'),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.of(context).cyan,
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: AppColors.of(context).amber,
-              ),
-              icon: const Icon(Icons.home, size: 14),
-              label: Text(
-                AppLocalizations.of(context)?.homeAll ?? 'HOME ALL',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-              onPressed: () async {
-                try {
-                  await ref.read(commandPipelineProvider).stopSequence();
-                  setState(() {
-                    for (final a in actuators) {
-                      _localAngles[a.channel] = 0.0;
-                    }
-                  });
-                } catch (_) {}
-              },
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  key: const Key('test_debug_button'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: AppColors.of(context).cyan,
+                  ),
+                  icon: const Icon(Icons.bug_report_outlined, size: 14),
+                  label: const Text(
+                    'Debug',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => const DeveloperDebugScreen(),
+                      ),
+                    );
+                  },
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: AppColors.of(context).amber,
+                  ),
+                  icon: const Icon(Icons.home, size: 14),
+                  label: Text(
+                    AppLocalizations.of(context)?.homeAll ?? 'HOME ALL',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () async {
+                    try {
+                      await ref.read(commandPipelineProvider).stopSequence();
+                      setState(() {
+                        for (final a in actuators) {
+                          _localAngles[a.channel] = 0.0;
+                        }
+                      });
+                    } catch (_) {}
+                  },
+                ),
+              ],
             ),
           ],
         ),

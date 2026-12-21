@@ -21,6 +21,22 @@ const List<Color> kPresetButtonPalette = [
   Color(0xFFE2E8F0), // Silver
 ];
 
+/// Returns the default push-button color for [slot] (1=Blue, 2=Red, 3=Gray, 4=Green).
+Color defaultPresetButtonColor(BuildContext context, int slot) {
+  switch (slot) {
+    case 1:
+      return const Color(0xFF3B82F6); // Blue
+    case 2:
+      return AppColors.crimson; // Red
+    case 3:
+      return const Color(0xFFE2E8F0); // White / Gray
+    case 4:
+      return AppColors.emerald; // Green
+    default:
+      return AppColors.of(context).cyan;
+  }
+}
+
 /// Grid widget displaying tactile square cards with round push buttons and custom colors.
 class PresetGridWidget extends ConsumerWidget {
   final AirWidgetConfig config;
@@ -81,7 +97,7 @@ class PresetGridWidget extends ConsumerWidget {
             final customColorValue = customColors[preset.id];
             final buttonColor = customColorValue != null
                 ? Color(customColorValue)
-                : AppColors.of(context).cyan;
+                : defaultPresetButtonColor(context, preset.id);
 
             return _PresetCard(
               preset: preset,
@@ -257,12 +273,11 @@ class _PresetCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      AppLocalizations.of(context)?.stepProgressLabel(
+                      AppLocalizations.of(context)?.stepOfTotal(
                             currentStep,
                             totalSteps,
-                            progressPct,
                           ) ??
-                          'Step $currentStep/$totalSteps ($progressPct%)',
+                          'Step $currentStep of $totalSteps',
                       style: TextStyle(
                         fontSize: 10,
                         fontFamily: 'monospace',

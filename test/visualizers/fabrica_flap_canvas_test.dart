@@ -76,7 +76,7 @@ void main() {
                 child: FabricaFlapVisualizerWidget(
                   config: AirWidgetConfig(
                     type: 'visualizer',
-                    title: 'Fabrica Arrangement',
+                    title: 'Fabrica Layout',
                   ),
                 ),
               ),
@@ -87,10 +87,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('FABRICA ARRANGEMENT'), findsOneWidget);
+      expect(find.text('FABRICA LAYOUT'), findsOneWidget);
       expect(find.text('LIVE 60 FPS'), findsNothing);
       expect(find.text('12/32 • 4/16 M'), findsNothing);
-      expect(find.text('EDIT ARRANGEMENT'), findsOneWidget);
+      expect(find.text('EDIT LAYOUT'), findsOneWidget);
       expect(find.text('ADD PANEL'), findsNothing);
       expect(find.text('3/6'), findsNothing);
       expect(find.text('4/6'), findsNothing);
@@ -138,10 +138,10 @@ void main() {
       expect(steps.last.motorCount, equals(2));
 
       // Open Edit Arrangement screen and expand columns/rows up to 6x6 max
-      await tester.tap(find.text('EDIT ARRANGEMENT'));
+      await tester.tap(find.text('EDIT LAYOUT'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Edit Fabrica Arrangement'), findsOneWidget);
+      expect(find.text('Edit Fabrica Layout'), findsOneWidget);
       expect(find.text('ADD PANEL'), findsOneWidget);
       expect(find.text('3/6'), findsOneWidget);
       expect(find.text('4/6'), findsOneWidget);
@@ -182,7 +182,7 @@ void main() {
                 child: FabricaFlapVisualizerWidget(
                   config: AirWidgetConfig(
                     type: 'visualizer',
-                    title: 'Fabrica Arrangement',
+                    title: 'Fabrica Layout',
                   ),
                   isEditable: true,
                 ),
@@ -252,7 +252,7 @@ void main() {
                 child: FabricaFlapVisualizerWidget(
                   config: AirWidgetConfig(
                     type: 'visualizer',
-                    title: 'Fabrica Arrangement',
+                    title: 'Fabrica Layout',
                   ),
                   isEditable: true,
                 ),
@@ -341,7 +341,7 @@ void main() {
                 child: FabricaFlapVisualizerWidget(
                   config: AirWidgetConfig(
                     type: 'visualizer',
-                    title: 'Fabrica Arrangement',
+                    title: 'Fabrica Layout',
                   ),
                   isEditable: true,
                 ),
