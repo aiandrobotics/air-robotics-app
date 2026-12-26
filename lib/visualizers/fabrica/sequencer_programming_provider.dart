@@ -100,37 +100,37 @@ class SequencerProgrammingNotifier extends Notifier<SequencerProgrammingState> {
   static List<FoldStep> defaultStepsForButton(int buttonId) {
     switch (buttonId) {
       case 1:
-        // Adult T-Shirt: Left -> Right -> Bottom -> Top
-        return [
-          FoldStep.single(0),
-          FoldStep.single(1),
-          FoldStep.single(2),
-          FoldStep.single(3),
-        ];
-      case 2:
-        // Long-Sleeve Shirt: Dual sleeves -> Top -> Left -> Right -> Bottom
+        // Adult T-Shirt: Left wing -> Right wing -> Bottom / hem -> Top / collar
         return [
           FoldStep.dual(0, 1),
-          FoldStep.single(3),
-          FoldStep.single(0),
-          FoldStep.single(1),
-          FoldStep.single(2),
+          FoldStep.dual(2, 3),
+          FoldStep.single(6),
+          FoldStep.single(4),
+        ];
+      case 2:
+        // Long-Sleeve Shirt: Top sleeves -> Top / collar -> Left body -> Right body -> Bottom / hem
+        return [
+          FoldStep.dual(1, 3),
+          FoldStep.single(4),
+          FoldStep.dual(0, 1),
+          FoldStep.dual(2, 3),
+          FoldStep.single(6),
         ];
       case 3:
-        // Trousers / Jeans: Left -> Bottom -> Top
+        // Trousers / Jeans: Left vertical -> Bottom -> Top waistband
         return [
-          FoldStep.single(0),
-          FoldStep.single(2),
-          FoldStep.single(3),
+          FoldStep.dual(0, 1),
+          FoldStep.single(6),
+          FoldStep.single(4),
         ];
       case 4:
       default:
-        // Towel / Linen: Left -> Right -> Bottom -> Top
+        // Towel / Linen: Left half -> Right quarter -> Bottom -> Mid + Top
         return [
-          FoldStep.single(0),
-          FoldStep.single(1),
-          FoldStep.single(2),
-          FoldStep.single(3),
+          FoldStep.dual(0, 1),
+          FoldStep.dual(2, 3),
+          FoldStep.single(6),
+          FoldStep.dual(5, 4),
         ];
     }
   }

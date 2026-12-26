@@ -161,7 +161,7 @@ void main() {
       await tester.pumpWidget(createTestWidget(container: container));
       await tester.pumpAndSettle();
 
-      // Tap Button 2 (Long Sleeve: 5 factory steps starting with dual [0,1])
+      // Tap Button 2 (Long-Sleeve Shirt: 5 factory steps with 3 dual steps)
       await tester.tap(find.byKey(const Key('sequencer_button_2')));
       await tester.pumpAndSettle();
 
@@ -169,7 +169,7 @@ void main() {
       expect(container.read(sequencerProgrammingProvider).selectedButtonId, 2);
       expect(container.read(sequencerProgrammingProvider).isDirty, isFalse);
       expect(find.text('ADD STEP (5/16)'), findsOneWidget);
-      expect(find.text('DUAL'), findsOneWidget);
+      expect(find.text('DUAL'), findsNWidgets(3));
       expect(find.text('SAVE TO BUTTON 2'), findsOneWidget);
 
       // Tap Button 3 (Trousers: 3 factory steps)
@@ -627,17 +627,17 @@ void main() {
       expect(find.text('EDIT LAYOUT'), findsNothing);
       expect(find.text('CONTROLLER'), findsNothing);
 
-      // Tap motorized flap #6 directly on the compact map -> adds Ch 2 to Step 1 and marks dirty
+      // Tap motorized flap #7 (Ch 1) directly on the compact map -> toggles off from Step 1 ([0, 1] -> [0]) and marks dirty
       await tester.tap(
         find.descendant(
           of: find.byKey(const Key('sequencer_compact_flap_map')),
-          matching: find.text('#6'),
+          matching: find.text('#7'),
         ),
       );
       await tester.pumpAndSettle();
       expect(
         container.read(sequencerProgrammingProvider).draftSteps[0],
-        equals([0, 2]),
+        equals([0]),
       );
       expect(container.read(sequencerProgrammingProvider).isDirty, isTrue);
       expect(find.text('UNSAVED'), findsOneWidget);

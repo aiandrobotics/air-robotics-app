@@ -119,10 +119,10 @@ void main() {
         }
       }
 
-      // Tapping motorized panel #6 while Step 1 ([0]) is selected adds Ch 2 (Channel 3, 2 motors max)
+      // Tapping motorized panel #6 while Step 1 ([0, 1]) is already at max 2 keeps [0, 1]
       await tester.tap(find.text('#6'));
       await tester.pump();
-      expect(container.read(sequencerProgrammingProvider).draftSteps[0], equals([0, 2]));
+      expect(container.read(sequencerProgrammingProvider).draftSteps[0], equals([0, 1]));
 
       // Add empty Step 5 and tap #1 then #6 to populate it; tapping #7 is blocked at max 2
       container.read(sequencerProgrammingProvider.notifier).addEmptyStep();
