@@ -323,5 +323,95 @@ void main() {
           await container.read(deviceConnectionStateProvider('dev-x').future);
       expect(firstState, equals(BleConnectionState.ready));
     });
+
+    test('auto-reconnect stops cleanly after maxReconnectAttempts instead of looping forever',
+        () {
+      fakeAsync((async) {
+        final transport = _CountingBleTransport();
+        final manager = BleConnectionManager(
+          transport: transport,
+          maxReconnectAttempts: 3,
+        );
+
+        final robot = DiscoveredRobot(
+          id: 'offline-robot',
+          name: 'Fabrica-Offline',
+          rawRssi: -70,
+          smoothedRssi: -70.0,
+          lastSeen: DateTime.now(),
+        );
+
+        // Initial connect fails
+        transport.failNextConnect = true;
+        manager.connect(robot).catchError((_) {});
+        async.flushMicrotasks();
+        expect(transport.connectCalls, equals(1));
+        expect(manager.currentState, equals(BleConnectionState.reconnecting));
+
+        // Retry 1 after 1s fails
+        transport.failNextConnect = true;
+        async.elapse(const Duration(seconds: 1));
+        async.flushMicrotasks();
+        expect(transport.connectCalls, equals(2));
+        expect(manager.currentState, equals(BleConnectionState.reconnecting));
+
+        // Retry 2 after 2s fails (not 1s — verifies exponential backoff preserved)
+        async.elapse(const Duration(seconds: 1));
+        async.flushMicrotasks();
+        expect(transport.connectCalls, equals(2));
+
+        transport.failNextConnect = true;
+        async.elapse(const Duration(seconds: 1));
+        async.flushMicrotasks();
+        expect(transport.connectCalls, equals(3));
+        expect(manager.currentState, equals(BleConnectionState.reconnecting));
+
+        // Retry 3 after 4s fails -> exhausted maxReconnectAttempts (3), stops at disconnected!
+        transport.failNextConnect = true;
+        async.elapse(const Duration(seconds: 4));
+        async.flushMicrotasks();
+        expect(transport.connectCalls, equals(4));
+        expect(manager.currentState, equals(BleConnectionState.disconnected));
+
+        // Advance well past any timer; must NOT retry again.
+        transport.failNextConnect = true;
+        async.elapse(const Duration(seconds: 60));
+        async.flushMicrotasks();
+        expect(transport.connectCalls, equals(4));
+        expect(manager.currentState, equals(BleConnectionState.disconnected));
+
+        manager.dispose();
+        transport.dispose();
+      });
+    });
+
+    test('connect with autoReconnectOnFailure=false returns to disconnected immediately',
+        () async {
+      final transport = _CountingBleTransport()..failNextConnect = true;
+      final manager = BleConnectionManager(
+        transport: transport,
+        maxReconnectAttempts: 3,
+      );
+      addTearDown(() {
+        manager.dispose();
+        transport.dispose();
+      });
+
+      final robot = DiscoveredRobot(
+        id: 'offline-manual',
+        name: 'Fabrica-Offline',
+        rawRssi: -70,
+        smoothedRssi: -70.0,
+        lastSeen: DateTime.now(),
+      );
+
+      await expectLater(
+        manager.connect(robot, autoReconnectOnFailure: false),
+        throwsStateError,
+      );
+      await pumpEventQueue();
+      expect(manager.currentState, equals(BleConnectionState.disconnected));
+      expect(transport.connectCalls, equals(1));
+    });
   });
 }

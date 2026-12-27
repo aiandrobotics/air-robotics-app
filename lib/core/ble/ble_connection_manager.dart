@@ -53,7 +53,22 @@ class BleConnectionManager {
   /// connection attempt instead of tearing down an active handshake/bonding flow.
   /// If currently connected to another robot, cleanly disconnects first to isolate
   /// device state and guarantee all commands and telemetry target the new device.
-  Future<void> connect(DiscoveredRobot robot) async {
+  Future<void> connect(
+    DiscoveredRobot robot, {
+    bool autoReconnectOnFailure = true,
+  }) async {
+    await _connectInternal(
+      robot,
+      isAutoReconnect: false,
+      autoReconnectOnFailure: autoReconnectOnFailure,
+    );
+  }
+
+  Future<void> _connectInternal(
+    DiscoveredRobot robot, {
+    required bool isAutoReconnect,
+    required bool autoReconnectOnFailure,
+  }) async {
     if (_disposed) return;
 
     if (_targetRobot?.id == robot.id && _state == BleConnectionState.ready) {
@@ -69,7 +84,12 @@ class BleConnectionManager {
 
     final gen = ++_connectGeneration;
     _inFlightDeviceId = robot.id;
-    final future = _performConnect(robot, gen);
+    final future = _performConnect(
+      robot,
+      gen,
+      isAutoReconnect: isAutoReconnect,
+      autoReconnectOnFailure: autoReconnectOnFailure,
+    );
     _inFlightConnect = future;
     try {
       await future;
@@ -81,7 +101,12 @@ class BleConnectionManager {
     }
   }
 
-  Future<void> _performConnect(DiscoveredRobot robot, int gen) async {
+  Future<void> _performConnect(
+    DiscoveredRobot robot,
+    int gen, {
+    required bool isAutoReconnect,
+    required bool autoReconnectOnFailure,
+  }) async {
     if (_state != BleConnectionState.disconnected &&
         _state != BleConnectionState.reconnecting) {
       await _disconnectInternal(incrementGeneration: false);
@@ -97,7 +122,9 @@ class BleConnectionManager {
     _manualDisconnect = false;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
-    _reconnectAttempts = 0;
+    if (!isAutoReconnect) {
+      _reconnectAttempts = 0;
+    }
     _targetRobot = robot;
 
     _updateState(BleConnectionState.connecting);
@@ -157,7 +184,7 @@ class BleConnectionManager {
       _reconnectAttempts = 0;
     } catch (e) {
       if (gen == _connectGeneration && !_disposed) {
-        if (!_manualDisconnect) {
+        if (!_manualDisconnect && autoReconnectOnFailure) {
           _scheduleAutoReconnect();
         } else {
           _updateState(BleConnectionState.disconnected);
@@ -230,7 +257,11 @@ class BleConnectionManager {
     _reconnectTimer = Timer(delay, () async {
       if (_disposed || _manualDisconnect || _targetRobot == null) return;
       try {
-        await connect(_targetRobot!);
+        await _connectInternal(
+          _targetRobot!,
+          isAutoReconnect: true,
+          autoReconnectOnFailure: true,
+        );
       } catch (_) {
         // Next reconnect cycle will be scheduled if attempts remain
       }

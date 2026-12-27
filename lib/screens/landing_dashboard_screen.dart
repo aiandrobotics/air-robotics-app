@@ -245,7 +245,10 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
             isPairingMode: false,
             lastSeen: DateTime.now(),
           );
-      await manager.connect(candidate);
+      await manager.connect(
+        candidate,
+        autoReconnectOnFailure: liveMatch != null,
+      );
       connectedIdsNotifier.add(registered.id);
       activeIdNotifier.select(registered.id);
       await fleetStorage.setLastConnectedRobotId(registered.id);
