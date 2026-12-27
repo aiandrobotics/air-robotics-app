@@ -24,22 +24,26 @@ final profileResolverProvider = Provider<ProfileResolver>((ref) {
 /// Per-device [DeviceProfile] notifier keyed by [deviceId].
 class DeviceProfileNotifier extends Notifier<DeviceProfile> {
   final String deviceId;
+  int _profileEpoch = 0;
   DeviceProfileNotifier(this.deviceId);
 
   @override
   DeviceProfile build() {
     final resolver = ref.watch(profileResolverProvider);
+    final buildEpoch = ++_profileEpoch;
 
     ref.listen<AsyncValue<BleConnectionState>>(
       deviceConnectionStateProvider(deviceId),
       (previous, next) {
+        if (next.isLoading) return;
         next.whenData((connState) async {
           if (connState == BleConnectionState.ready) {
             final manager = ref.read(deviceConnectionManagerProvider(deviceId));
             final model = _inferModel(manager);
             if (model.isNotEmpty) {
+              final epoch = ++_profileEpoch;
               final resolved = await resolver.resolveProfile(model);
-              if (ref.mounted) {
+              if (ref.mounted && epoch == _profileEpoch) {
                 state = resolved;
               }
             }
@@ -54,7 +58,7 @@ class DeviceProfileNotifier extends Notifier<DeviceProfile> {
       if (model.isNotEmpty) {
         Future.microtask(() async {
           final resolved = await resolver.resolveProfile(model);
-          if (ref.mounted) {
+          if (ref.mounted && buildEpoch == _profileEpoch) {
             state = resolved;
           }
         });
@@ -79,14 +83,18 @@ class DeviceProfileNotifier extends Notifier<DeviceProfile> {
 
   /// Manually switches to an explicit [DeviceProfile].
   void selectProfile(DeviceProfile profile) {
+    _profileEpoch++;
     state = profile;
   }
 
   /// Resolves and binds a profile by model string.
   Future<void> selectByModel(String modelNumber) async {
+    final epoch = ++_profileEpoch;
     final resolver = ref.read(profileResolverProvider);
     final resolved = await resolver.resolveProfile(modelNumber);
-    state = resolved;
+    if (ref.mounted && epoch == _profileEpoch) {
+      state = resolved;
+    }
   }
 }
 
@@ -97,19 +105,24 @@ final deviceProfileProvider =
 
 /// State notifier managing the currently bound [DeviceProfile].
 class ActiveProfileNotifier extends Notifier<DeviceProfile> {
+  int _profileEpoch = 0;
+
   @override
   DeviceProfile build() {
     final activeId = ref.watch(activeDeviceIdProvider);
     if (activeId != null) {
+      _profileEpoch++;
       return ref.watch(deviceProfileProvider(activeId));
     }
 
     final resolver = ref.watch(profileResolverProvider);
+    final buildEpoch = ++_profileEpoch;
 
     // Auto-bind when BLE connection enters ready state with discovered DIS model
     ref.listen<AsyncValue<BleConnectionState>>(
       bleConnectionStateProvider,
       (previous, next) {
+        if (next.isLoading) return;
         next.whenData((connState) async {
           if (connState == BleConnectionState.ready) {
             final manager = ref.read(bleConnectionManagerProvider);
@@ -123,8 +136,9 @@ class ActiveProfileNotifier extends Notifier<DeviceProfile> {
               }
             }
             if (model.isNotEmpty) {
+              final epoch = ++_profileEpoch;
               final resolved = await resolver.resolveProfile(model);
-              if (ref.mounted) {
+              if (ref.mounted && epoch == _profileEpoch) {
                 state = resolved;
               }
             }
@@ -141,7 +155,7 @@ class ActiveProfileNotifier extends Notifier<DeviceProfile> {
         currentModel.isNotEmpty) {
       Future.microtask(() async {
         final resolved = await resolver.resolveProfile(currentModel);
-        if (ref.mounted) {
+        if (ref.mounted && buildEpoch == _profileEpoch) {
           state = resolved;
         }
       });
@@ -157,6 +171,7 @@ class ActiveProfileNotifier extends Notifier<DeviceProfile> {
       ref.read(deviceProfileProvider(activeId).notifier).selectProfile(profile);
       return;
     }
+    _profileEpoch++;
     state = profile;
   }
 
@@ -169,9 +184,12 @@ class ActiveProfileNotifier extends Notifier<DeviceProfile> {
           .selectByModel(modelNumber);
       return;
     }
+    final epoch = ++_profileEpoch;
     final resolver = ref.read(profileResolverProvider);
     final resolved = await resolver.resolveProfile(modelNumber);
-    state = resolved;
+    if (ref.mounted && epoch == _profileEpoch) {
+      state = resolved;
+    }
   }
 }
 
@@ -183,15 +201,18 @@ final activeProfileProvider =
 
 /// State notifier managing user-defined custom subtitle names for preset buttons.
 class PresetNamesNotifier extends Notifier<Map<int, String>> {
+  int _loadEpoch = 0;
+
   @override
   Map<int, String> build() {
     final modelNumber =
         ref.watch(activeProfileProvider.select((p) => p.modelNumber));
     final storage = ref.watch(profileStorageProvider);
+    final epoch = ++_loadEpoch;
 
     Future.microtask(() async {
       final loaded = await storage.getPresetNames(modelNumber);
-      if (ref.mounted && loaded.isNotEmpty) {
+      if (ref.mounted && epoch == _loadEpoch && loaded.isNotEmpty) {
         state = loaded;
       }
     });
@@ -201,6 +222,7 @@ class PresetNamesNotifier extends Notifier<Map<int, String>> {
 
   /// Renames a preset button's custom subtitle. Empty string clears the custom name.
   Future<void> renamePreset(int presetId, String name) async {
+    _loadEpoch++;
     final trimmed = name.trim();
     final updated = Map<int, String>.from(state);
     if (trimmed.isEmpty) {
@@ -216,6 +238,7 @@ class PresetNamesNotifier extends Notifier<Map<int, String>> {
 
   /// Clears all custom preset button names in memory and local storage.
   Future<void> clear() async {
+    _loadEpoch++;
     state = const {};
     final modelNumber = ref.read(activeProfileProvider).modelNumber;
     await ref.read(profileStorageProvider).savePresetNames(modelNumber, const {});
@@ -230,15 +253,18 @@ final presetNamesProvider =
 
 /// State notifier managing user-defined custom colors (ARGB ints) for preset buttons.
 class PresetColorsNotifier extends Notifier<Map<int, int>> {
+  int _loadEpoch = 0;
+
   @override
   Map<int, int> build() {
     final modelNumber =
         ref.watch(activeProfileProvider.select((p) => p.modelNumber));
     final storage = ref.watch(profileStorageProvider);
+    final epoch = ++_loadEpoch;
 
     Future.microtask(() async {
       final loaded = await storage.getPresetColors(modelNumber);
-      if (ref.mounted && loaded.isNotEmpty) {
+      if (ref.mounted && epoch == _loadEpoch && loaded.isNotEmpty) {
         state = loaded;
       }
     });
@@ -248,6 +274,7 @@ class PresetColorsNotifier extends Notifier<Map<int, int>> {
 
   /// Sets a custom ARGB color for [presetId], or pass `null` to reset to default.
   Future<void> setPresetColor(int presetId, int? colorValue) async {
+    _loadEpoch++;
     final updated = Map<int, int>.from(state);
     if (colorValue == null) {
       updated.remove(presetId);
@@ -262,6 +289,7 @@ class PresetColorsNotifier extends Notifier<Map<int, int>> {
 
   /// Clears all custom preset button colors in memory and local storage.
   Future<void> clear() async {
+    _loadEpoch++;
     state = const {};
     final modelNumber = ref.read(activeProfileProvider).modelNumber;
     await ref.read(profileStorageProvider).savePresetColors(modelNumber, const {});

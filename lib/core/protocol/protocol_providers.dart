@@ -57,8 +57,11 @@ final deviceCommandPipelineProvider =
 final deviceButtonConfigProvider =
     StreamProvider.family<ButtonConfigTable, String>((ref, deviceId) async* {
   final transport = ref.watch(deviceTransportProvider(deviceId));
-  final connState = ref.watch(deviceConnectionStateProvider(deviceId)).value ??
-      ref.read(deviceConnectionManagerProvider(deviceId)).currentState;
+  final manager = ref.read(deviceConnectionManagerProvider(deviceId));
+  final connStateAsync = ref.watch(deviceConnectionStateProvider(deviceId));
+  final connState = (!connStateAsync.isLoading && connStateAsync.hasValue)
+      ? connStateAsync.requireValue
+      : manager.currentState;
 
   if (connState != BleConnectionState.ready) {
     return;
@@ -89,7 +92,7 @@ class DeviceSavedButtonRoutinesNotifier
   Map<int, FoldRoutine> build() {
     ref.listen<AsyncValue<BleConnectionState>>(
         deviceConnectionStateProvider(deviceId), (prev, next) {
-      if (next.value == BleConnectionState.disconnected) {
+      if (!next.isLoading && next.value == BleConnectionState.disconnected) {
         state = const {};
       }
     });
@@ -227,7 +230,7 @@ class SavedButtonRoutinesNotifier extends Notifier<Map<int, FoldRoutine>> {
 
     ref.listen<AsyncValue<BleConnectionState>>(bleConnectionStateProvider,
         (prev, next) {
-      if (next.value == BleConnectionState.disconnected) {
+      if (!next.isLoading && next.value == BleConnectionState.disconnected) {
         state = const {};
       }
     });

@@ -137,11 +137,33 @@ final deviceConnectionManagerProvider =
   return manager;
 });
 
+Stream<BleConnectionState> _connectionStateWithCurrent(
+  BleConnectionManager manager,
+) async* {
+  yield manager.currentState;
+  yield* manager.stateStream;
+}
+
 /// Per-device connection state stream keyed by [deviceId].
+///
+/// Immediately yields the manager's current state so late subscribers and
+/// rebuilt providers never miss `ready` or stay stuck on a stale value.
 final deviceConnectionStateProvider =
     StreamProvider.family<BleConnectionState, String>((ref, deviceId) {
   final manager = ref.watch(deviceConnectionManagerProvider(deviceId));
-  return manager.stateStream;
+  return _connectionStateWithCurrent(manager);
+});
+
+/// Provider for the active device's [BleTransport].
+///
+/// Delegates to [deviceTransportProvider] when [activeDeviceIdProvider] is set;
+/// otherwise falls back to the base scanning [bleTransportProvider].
+final activeTransportProvider = Provider<BleTransport>((ref) {
+  final activeId = ref.watch(activeDeviceIdProvider);
+  if (activeId != null) {
+    return ref.watch(deviceTransportProvider(activeId));
+  }
+  return ref.watch(bleTransportProvider);
 });
 
 /// Provider for the active device's Connection Lifecycle Manager.
@@ -160,10 +182,13 @@ final bleConnectionManagerProvider = Provider<BleConnectionManager>((ref) {
 });
 
 /// Stream of the active connection state.
+///
+/// Immediately yields the manager's current state so switching active devices
+/// never leaves listeners observing a stale state from the previous manager.
 final bleConnectionStateProvider =
     StreamProvider.autoDispose<BleConnectionState>((ref) {
   final manager = ref.watch(bleConnectionManagerProvider);
-  return manager.stateStream;
+  return _connectionStateWithCurrent(manager);
 });
 
 /// Notifier for the currently selected robot in the UI.
@@ -193,7 +218,8 @@ class ViewingDeviceNotifier extends Notifier<bool> {
     });
     ref.listen<AsyncValue<BleConnectionState>>(bleConnectionStateProvider,
         (prev, next) {
-      if (next.value == BleConnectionState.disconnected) {
+      // Ignore stale previous values preserved by Riverpod during provider reload.
+      if (!next.isLoading && next.value == BleConnectionState.disconnected) {
         state = false;
       }
     });

@@ -44,6 +44,8 @@ class BleScanner {
 
   StreamSubscription<List<DiscoveredRobot>>? _scanSub;
   Timer? _pruneTimer;
+  Future<void>? _inFlightStartScan;
+  bool _isDisposed = false;
 
   BleScanner({
     required this.transport,
@@ -65,16 +67,36 @@ class BleScanner {
     Duration? timeout,
     bool clearExisting = false,
   }) async {
+    if (_isDisposed) return;
+
     if (clearExisting) {
       _discoveredMap.clear();
       _smoothers.clear();
-      _robotsController.add([]);
+      if (!_robotsController.isClosed) {
+        _robotsController.add([]);
+      }
     }
+
+    if (_inFlightStartScan != null) {
+      return _inFlightStartScan!;
+    }
+
     _startPruneTimer();
-    await transport.startScan(
+    final future = transport.startScan(
       timeout: timeout,
       namePrefixes: allowedPrefixes,
     );
+    _inFlightStartScan = future;
+    try {
+      await future;
+    } catch (_) {
+      _stopPruneTimer();
+      rethrow;
+    } finally {
+      if (identical(_inFlightStartScan, future)) {
+        _inFlightStartScan = null;
+      }
+    }
   }
 
   Future<void> stopScan() async {
@@ -95,6 +117,7 @@ class BleScanner {
 
   /// Processes raw scan results from the transport layer.
   void _onRawScanResults(List<DiscoveredRobot> rawList) {
+    if (_isDisposed || _robotsController.isClosed) return;
     final now = DateTime.now();
 
     for (final raw in rawList) {
@@ -125,7 +148,9 @@ class BleScanner {
   }
 
   void _pruneStaleDevices() {
-    if (_discoveredMap.isEmpty) return;
+    if (_isDisposed || _robotsController.isClosed || _discoveredMap.isEmpty) {
+      return;
+    }
     final now = DateTime.now();
     bool changed = false;
     _discoveredMap.removeWhere((id, robot) {
@@ -137,7 +162,7 @@ class BleScanner {
       return isStale;
     });
 
-    if (changed) {
+    if (changed && !_robotsController.isClosed) {
       _robotsController.add(_sortedRobots());
     }
   }
@@ -158,6 +183,7 @@ class BleScanner {
   }
 
   void dispose() {
+    _isDisposed = true;
     _pruneTimer?.cancel();
     _scanSub?.cancel();
     _robotsController.close();

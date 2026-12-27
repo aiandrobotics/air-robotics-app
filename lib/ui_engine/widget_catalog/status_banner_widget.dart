@@ -22,11 +22,13 @@ class StatusBannerWidget extends ConsumerWidget {
     final showLed = config.props['show_led_mirror'] as bool? ?? true;
     final showRssi = config.props['show_rssi'] as bool? ?? true;
 
+    final manager = ref.watch(bleConnectionManagerProvider);
     final connStateAsync = ref.watch(bleConnectionStateProvider);
     final telemetryAsync = ref.watch(latestTelemetryProvider);
 
-    final connState = connStateAsync.value ??
-        ref.read(bleConnectionManagerProvider).currentState;
+    final connState = (!connStateAsync.isLoading && connStateAsync.hasValue)
+        ? connStateAsync.requireValue
+        : manager.currentState;
     final packet =
         telemetryAsync.value ?? ref.read(telemetryBusProvider).latestPacket;
 

@@ -29,22 +29,41 @@ class _AddDeviceCatalogScreenState extends ConsumerState<AddDeviceCatalogScreen>
   void initState() {
     super.initState();
 
-    // Auto-start continuous scan on screen entry if not already scanning
+    // Auto-start continuous scan on screen entry if not already scanning or connecting
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(bleScannerProvider).startScan();
+      if (!mounted) return;
+      final connState = ref.read(bleConnectionManagerProvider).currentState;
+      if (connState == BleConnectionState.connecting ||
+          connState == BleConnectionState.connected ||
+          connState == BleConnectionState.bonding ||
+          connState == BleConnectionState.discovering) {
+        return;
+      }
+      ref.read(bleScannerProvider).startScan().catchError((_) {});
     });
   }
 
   Future<void> _pairAndConnect(DiscoveredRobot robot) async {
+    if (_connectingDeviceId != null) return;
     setState(() => _connectingDeviceId = robot.id);
+
+    final scanner = ref.read(bleScannerProvider);
     final manager = ref.read(deviceConnectionManagerProvider(robot.id));
+    final connectedIdsNotifier = ref.read(connectedDeviceIdsProvider.notifier);
+    final activeIdNotifier = ref.read(activeDeviceIdProvider.notifier);
+    final fleetStorage = ref.read(fleetStorageProvider);
+    final registeredNotifier = ref.read(registeredRobotsProvider.notifier);
+    final viewingNotifier = ref.read(isViewingDeviceProvider.notifier);
+
     manager.resetManualDisconnect();
     try {
-      await ref.read(bleScannerProvider).stopScan();
+      try {
+        await scanner.stopScan();
+      } catch (_) {}
       await manager.connect(robot);
-      ref.read(connectedDeviceIdsProvider.notifier).add(robot.id);
-      ref.read(activeDeviceIdProvider.notifier).select(robot.id);
-      await ref.read(fleetStorageProvider).setLastConnectedRobotId(robot.id);
+      connectedIdsNotifier.add(robot.id);
+      activeIdNotifier.select(robot.id);
+      await fleetStorage.setLastConnectedRobotId(robot.id);
 
       final registeredRobot = RegisteredRobot(
         id: robot.id,
@@ -54,10 +73,10 @@ class _AddDeviceCatalogScreenState extends ConsumerState<AddDeviceCatalogScreen>
             : 'AIR-Generic',
         pairedAt: DateTime.now(),
       );
-      await ref.read(registeredRobotsProvider.notifier).addRobot(registeredRobot);
+      await registeredNotifier.addRobot(registeredRobot);
 
+      viewingNotifier.openDevice();
       if (mounted) {
-        ref.read(isViewingDeviceProvider.notifier).openDevice();
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } catch (e) {
@@ -232,6 +251,7 @@ class _AddDeviceCatalogScreenState extends ConsumerState<AddDeviceCatalogScreen>
 
   Widget _buildDiscoveredCandidateCard(DiscoveredRobot robot) {
     final isConnecting = _connectingDeviceId == robot.id;
+    final isAnyConnecting = _connectingDeviceId != null;
     final isFabrica = robot.name.toLowerCase().contains('fabrica');
 
     return Container(
@@ -258,7 +278,7 @@ class _AddDeviceCatalogScreenState extends ConsumerState<AddDeviceCatalogScreen>
         color: Colors.transparent,
         child: InkWell(
           borderRadius: AppTokens.borderRadiusMd,
-          onTap: isConnecting ? null : () => _pairAndConnect(robot),
+          onTap: isAnyConnecting ? null : () => _pairAndConnect(robot),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(

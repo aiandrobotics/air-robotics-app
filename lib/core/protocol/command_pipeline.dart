@@ -57,18 +57,65 @@ class CommandPipeline {
       return;
     }
 
-    // Set up listener for the subsequent packet before dispatching to prevent race condition
-    final ackFuture = telemetryBus!.packetStream.first.timeout(
-      timeout,
-      onTimeout: () => throw TimeoutException(
-        'Command timed out waiting for ACK from FAB2',
-        timeout,
-      ),
+    // Set up listener for the subsequent packet before dispatching to prevent race condition.
+    // Use a Completer + StreamSubscription so if writeControlPoint() throws, no
+    // dangling timeout future leaks an unhandled TimeoutException.
+    final completer = Completer<TelemetryPacket>();
+    late final StreamSubscription<TelemetryPacket> sub;
+    Timer? timer;
+
+    void cleanup() {
+      timer?.cancel();
+      timer = null;
+      sub.cancel();
+    }
+
+    sub = telemetryBus!.packetStream.listen(
+      (packet) {
+        if (!completer.isCompleted) {
+          cleanup();
+          completer.complete(packet);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!completer.isCompleted) {
+          cleanup();
+          completer.completeError(error, stackTrace);
+        }
+      },
+      onDone: () {
+        if (!completer.isCompleted) {
+          cleanup();
+          completer.completeError(
+            TimeoutException(
+              'Telemetry stream closed waiting for ACK from FAB2',
+              timeout,
+            ),
+          );
+        }
+      },
     );
 
-    await transport.writeControlPoint(commandBytes, withoutResponse: false);
+    timer = Timer(timeout, () {
+      if (!completer.isCompleted) {
+        cleanup();
+        completer.completeError(
+          TimeoutException(
+            'Command timed out waiting for ACK from FAB2',
+            timeout,
+          ),
+        );
+      }
+    });
 
-    final ackPacket = await ackFuture;
+    try {
+      await transport.writeControlPoint(commandBytes, withoutResponse: false);
+    } catch (_) {
+      cleanup();
+      rethrow;
+    }
+
+    final ackPacket = await completer.future;
     if (ackPacket.lastCmdStatus != CmdStatus.ok) {
       throw CommandExecutionException(ackPacket.lastCmdStatus);
     }

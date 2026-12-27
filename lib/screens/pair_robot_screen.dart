@@ -51,22 +51,34 @@ class _PairRobotScreenState extends ConsumerState<PairRobotScreen>
   }
 
   void _startScan() {
+    if (!mounted || _connectingDeviceId != null) return;
     final scanner = ref.read(bleScannerProvider);
-    scanner.startScan(timeout: const Duration(seconds: 45));
+    scanner.startScan(timeout: const Duration(seconds: 45)).catchError((_) {});
   }
 
   Future<void> _connectAndRegister(DiscoveredRobot robot) async {
+    if (_connectingDeviceId != null) return;
     setState(() => _connectingDeviceId = robot.id);
+
+    final scanner = ref.read(bleScannerProvider);
+    final manager = ref.read(deviceConnectionManagerProvider(robot.id));
+    final connectedIdsNotifier = ref.read(connectedDeviceIdsProvider.notifier);
+    final activeIdNotifier = ref.read(activeDeviceIdProvider.notifier);
+    final fleetStorage = ref.read(fleetStorageProvider);
+    final registeredNotifier = ref.read(registeredRobotsProvider.notifier);
+    final viewingNotifier = ref.read(isViewingDeviceProvider.notifier);
+
     try {
       // 1. Explicitly stop scanning so radio is completely dedicated to GATT link
-      await ref.read(bleScannerProvider).stopScan();
+      try {
+        await scanner.stopScan();
+      } catch (_) {}
 
-      final manager = ref.read(deviceConnectionManagerProvider(robot.id));
       manager.resetManualDisconnect();
       await manager.connect(robot);
-      ref.read(connectedDeviceIdsProvider.notifier).add(robot.id);
-      ref.read(activeDeviceIdProvider.notifier).select(robot.id);
-      await ref.read(fleetStorageProvider).setLastConnectedRobotId(robot.id);
+      connectedIdsNotifier.add(robot.id);
+      activeIdNotifier.select(robot.id);
+      await fleetStorage.setLastConnectedRobotId(robot.id);
 
       // Save to registered fleet
       final registeredRobot = RegisteredRobot(
@@ -75,10 +87,10 @@ class _PairRobotScreenState extends ConsumerState<PairRobotScreen>
         modelNumber: widget.targetModel,
         pairedAt: DateTime.now(),
       );
-      await ref.read(registeredRobotsProvider.notifier).addRobot(registeredRobot);
+      await registeredNotifier.addRobot(registeredRobot);
 
+      viewingNotifier.openDevice();
       if (mounted) {
-        ref.read(isViewingDeviceProvider.notifier).openDevice();
         // Pop pairing flow back to root shell, where connection ready state
         // dynamically presents the robot's control profile.
         Navigator.of(context).popUntil((route) => route.isFirst);
@@ -165,9 +177,9 @@ class _PairRobotScreenState extends ConsumerState<PairRobotScreen>
             onPressed: () {
               final scanner = ref.read(bleScannerProvider);
               if (isScanning) {
-                scanner.stopScan();
+                scanner.stopScan().catchError((_) {});
               } else {
-                scanner.startScan();
+                scanner.startScan().catchError((_) {});
               }
             },
           ),
@@ -446,6 +458,7 @@ class _PairRobotScreenState extends ConsumerState<PairRobotScreen>
 
   Widget _buildRobotCandidateCard(DiscoveredRobot robot) {
     final isConnecting = _connectingDeviceId == robot.id;
+    final isAnyConnecting = _connectingDeviceId != null;
     final isFabrica = robot.name.toLowerCase().contains('fabrica');
 
     return Container(
@@ -472,7 +485,7 @@ class _PairRobotScreenState extends ConsumerState<PairRobotScreen>
         color: Colors.transparent,
         child: InkWell(
           borderRadius: AppTokens.borderRadiusMd,
-          onTap: isConnecting ? null : () => _connectAndRegister(robot),
+          onTap: isAnyConnecting ? null : () => _connectAndRegister(robot),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(

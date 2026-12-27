@@ -242,12 +242,15 @@ class _TimelineSequencerWidgetState
         ref.read(buttonConfigProvider).value?.routines[slot];
 
     if (liveRoutine == null) {
-      final connState = ref.read(bleConnectionStateProvider).value ??
-          ref.read(bleConnectionManagerProvider).currentState;
+      final manager = ref.read(bleConnectionManagerProvider);
+      final connStateAsync = ref.read(bleConnectionStateProvider);
+      final connState = (!connStateAsync.isLoading && connStateAsync.hasValue)
+          ? connStateAsync.requireValue
+          : manager.currentState;
       if (connState == BleConnectionState.ready) {
         try {
           final bytes = await ref
-              .read(bleTransportProvider)
+              .read(activeTransportProvider)
               .readCharacteristic(BleUuids.charButtonConfig);
           if (bytes.length >= ButtonConfigTable.totalBytes) {
             liveRoutine = ButtonConfigTable.fromBytes(bytes).routines[slot];
@@ -481,9 +484,12 @@ class _TimelineSequencerWidgetState
     try {
       final routine = FoldRoutine.fromSteps(_steps);
       final pipeline = ref.read(commandPipelineProvider);
+      final savedRoutinesNotifier =
+          ref.read(savedButtonRoutinesProvider.notifier);
+      final sequencerNotifier = ref.read(sequencerProgrammingProvider.notifier);
       await pipeline.setButtonSequence(slot, routine);
-      ref.read(savedButtonRoutinesProvider.notifier).setRoutine(slot, routine);
-      ref.read(sequencerProgrammingProvider.notifier).markCurrentAsSaved();
+      savedRoutinesNotifier.setRoutine(slot, routine);
+      sequencerNotifier.markCurrentAsSaved();
       if (!mounted) return true;
       _setStatus(
         'Saved successfully to Button $slot',
@@ -737,6 +743,8 @@ class _TimelineSequencerWidgetState
     String currentName,
     int? currentColorValue,
   ) async {
+    final namesNotifier = ref.read(presetNamesProvider.notifier);
+    final colorsNotifier = ref.read(presetColorsProvider.notifier);
     final result = await showDialog<_PresetCustomizationResult>(
       context: context,
       builder: (dialogContext) => _CustomizePresetDialog(
@@ -747,12 +755,8 @@ class _TimelineSequencerWidgetState
       ),
     );
     if (result != null) {
-      await ref
-          .read(presetNamesProvider.notifier)
-          .renamePreset(slot, result.name);
-      await ref
-          .read(presetColorsProvider.notifier)
-          .setPresetColor(slot, result.colorValue);
+      await namesNotifier.renamePreset(slot, result.name);
+      await colorsNotifier.setPresetColor(slot, result.colorValue);
     }
   }
 

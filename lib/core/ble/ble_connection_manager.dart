@@ -19,6 +19,10 @@ class BleConnectionManager {
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
   bool _manualDisconnect = false;
+  bool _disposed = false;
+  int _connectGeneration = 0;
+  Future<void>? _inFlightConnect;
+  String? _inFlightDeviceId;
 
   StreamSubscription<BleConnectionState>? _transportStateSub;
 
@@ -45,20 +49,54 @@ class BleConnectionManager {
   /// Connects to [robot], requests 517B MTU, establishes SMP bonding,
   /// discovers GATT services, and enters [BleConnectionState.ready].
   ///
+  /// Concurrent calls for the same [robot.id] coalesce onto the in-flight
+  /// connection attempt instead of tearing down an active handshake/bonding flow.
   /// If currently connected to another robot, cleanly disconnects first to isolate
   /// device state and guarantee all commands and telemetry target the new device.
   Future<void> connect(DiscoveredRobot robot) async {
+    if (_disposed) return;
+
     if (_targetRobot?.id == robot.id && _state == BleConnectionState.ready) {
       return;
     }
 
-    if (_state != BleConnectionState.disconnected) {
-      await disconnect();
+    // Coalesce concurrent connect() requests for the same device (e.g. user tap
+    // racing with background auto-connect) to avoid duplicate bonding prompts
+    // and teardown races.
+    if (_inFlightConnect != null && _inFlightDeviceId == robot.id) {
+      return _inFlightConnect!;
+    }
+
+    final gen = ++_connectGeneration;
+    _inFlightDeviceId = robot.id;
+    final future = _performConnect(robot, gen);
+    _inFlightConnect = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightConnect, future)) {
+        _inFlightConnect = null;
+        _inFlightDeviceId = null;
+      }
+    }
+  }
+
+  Future<void> _performConnect(DiscoveredRobot robot, int gen) async {
+    if (_state != BleConnectionState.disconnected &&
+        _state != BleConnectionState.reconnecting) {
+      await _disconnectInternal(incrementGeneration: false);
+      if (gen != _connectGeneration || _disposed) return;
       // Allow event loop to process disconnection listeners before initiating new link
       await Future<void>.delayed(Duration.zero);
+      if (gen != _connectGeneration || _disposed) return;
+    } else if (_targetRobot?.id != null && _targetRobot?.id != robot.id) {
+      await _disconnectInternal(incrementGeneration: false);
+      if (gen != _connectGeneration || _disposed) return;
     }
+
     _manualDisconnect = false;
     _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _reconnectAttempts = 0;
     _targetRobot = robot;
 
@@ -66,6 +104,12 @@ class BleConnectionManager {
 
     try {
       await transport.connect(robot.id);
+      if (gen != _connectGeneration || _disposed || _manualDisconnect) {
+        try {
+          await transport.disconnect();
+        } catch (_) {}
+        return;
+      }
       _updateState(BleConnectionState.connected);
 
       // 1. Negotiate 517-byte MTU for high-throughput sequence table syncing
@@ -74,10 +118,22 @@ class BleConnectionManager {
       } catch (_) {
         // Fallback to default MTU if negotiation fails or is unsupported
       }
+      if (gen != _connectGeneration || _disposed || _manualDisconnect) {
+        try {
+          await transport.disconnect();
+        } catch (_) {}
+        return;
+      }
 
       // 2. SMP "Just Works" LE Secure Connections bonding
       _updateState(BleConnectionState.bonding);
       final bonded = await transport.createBond();
+      if (gen != _connectGeneration || _disposed || _manualDisconnect) {
+        try {
+          await transport.disconnect();
+        } catch (_) {}
+        return;
+      }
       if (!bonded) {
         _manualDisconnect = true;
         await transport.disconnect();
@@ -87,16 +143,25 @@ class BleConnectionManager {
 
       // 3. Discover DIS & AIR Robotics GATT services
       _updateState(BleConnectionState.discovering);
-      _gattInfo = await transport.discoverServices();
+      final gattInfo = await transport.discoverServices();
+      if (gen != _connectGeneration || _disposed || _manualDisconnect) {
+        try {
+          await transport.disconnect();
+        } catch (_) {}
+        return;
+      }
+      _gattInfo = gattInfo;
 
       // 4. Mark connection ready
       _updateState(BleConnectionState.ready);
       _reconnectAttempts = 0;
     } catch (e) {
-      if (!_manualDisconnect) {
-        _scheduleAutoReconnect();
-      } else {
-        _updateState(BleConnectionState.disconnected);
+      if (gen == _connectGeneration && !_disposed) {
+        if (!_manualDisconnect) {
+          _scheduleAutoReconnect();
+        } else {
+          _updateState(BleConnectionState.disconnected);
+        }
       }
       rethrow;
     }
@@ -104,6 +169,15 @@ class BleConnectionManager {
 
   /// Explicitly disconnects and halts any active reconnection attempts.
   Future<void> disconnect() async {
+    await _disconnectInternal(incrementGeneration: true);
+  }
+
+  Future<void> _disconnectInternal({required bool incrementGeneration}) async {
+    if (incrementGeneration) {
+      _connectGeneration++;
+      _inFlightConnect = null;
+      _inFlightDeviceId = null;
+    }
     _manualDisconnect = true;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
@@ -119,6 +193,7 @@ class BleConnectionManager {
   }
 
   void _onTransportStateChanged(BleConnectionState transportState) {
+    if (_disposed) return;
     // Only schedule auto-reconnect if the connection was fully established (ready)
     // and dropped unexpectedly. Do not disrupt in-flight connecting/bonding/discovering cycles.
     if (transportState == BleConnectionState.disconnected &&
@@ -139,6 +214,7 @@ class BleConnectionManager {
   }
 
   void _scheduleAutoReconnect() {
+    if (_disposed) return;
     _reconnectTimer?.cancel();
 
     if (_reconnectAttempts >= maxReconnectAttempts) {
@@ -152,7 +228,7 @@ class BleConnectionManager {
     _reconnectAttempts++;
 
     _reconnectTimer = Timer(delay, () async {
-      if (_manualDisconnect || _targetRobot == null) return;
+      if (_disposed || _manualDisconnect || _targetRobot == null) return;
       try {
         await connect(_targetRobot!);
       } catch (_) {
@@ -162,6 +238,7 @@ class BleConnectionManager {
   }
 
   void _updateState(BleConnectionState newState) {
+    if (_disposed || _stateController.isClosed) return;
     if (_state != newState) {
       _state = newState;
       _stateController.add(_state);
@@ -169,6 +246,10 @@ class BleConnectionManager {
   }
 
   void dispose() {
+    _disposed = true;
+    _connectGeneration++;
+    _inFlightConnect = null;
+    _inFlightDeviceId = null;
     _transportStateSub?.cancel();
     _reconnectTimer?.cancel();
     _stateController.close();

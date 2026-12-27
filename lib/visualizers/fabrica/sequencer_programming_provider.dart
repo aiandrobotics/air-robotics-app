@@ -166,7 +166,8 @@ class SequencerProgrammingNotifier extends Notifier<SequencerProgrammingState> {
   SequencerProgrammingState build() {
     ref.listen<AsyncValue<BleConnectionState>>(bleConnectionStateProvider,
         (prev, next) {
-      if (prev?.value != null &&
+      if (!next.isLoading &&
+          prev?.value != null &&
           prev?.value != BleConnectionState.disconnected &&
           next.value == BleConnectionState.disconnected) {
         state = _initialState();

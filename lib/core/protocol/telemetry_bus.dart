@@ -142,8 +142,12 @@ class TelemetryBus {
       lastPacketTime: now,
     );
 
-    _packetController.add(packet);
-    _metricsController.add(_currentMetrics);
+    if (!_packetController.isClosed) {
+      _packetController.add(packet);
+    }
+    if (!_metricsController.isClosed) {
+      _metricsController.add(_currentMetrics);
+    }
   }
 
   /// Resets all counters, cached packet, and rolling history.
@@ -154,7 +158,9 @@ class TelemetryBus {
     _recentTimestamps.clear();
     _latestPacket = null;
     _currentMetrics = const TelemetryMetrics();
-    _metricsController.add(_currentMetrics);
+    if (!_metricsController.isClosed) {
+      _metricsController.add(_currentMetrics);
+    }
   }
 
   void dispose() {

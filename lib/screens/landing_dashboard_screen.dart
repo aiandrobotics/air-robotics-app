@@ -30,6 +30,8 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
   late AnimationController _radarController;
   String? _connectingDeviceId;
   bool _isAutoConnecting = false;
+  bool _scanSuppressedAfterError = false;
+  AppLifecycleState? _lastLifecycleState;
 
   @override
   void initState() {
@@ -55,37 +57,78 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      // User returned to the app: reset manual disconnect and search to auto-connect
-      ref.read(bleConnectionManagerProvider).resetManualDisconnect();
-      _startContinuousAutoScan();
-      final currentDiscovered = ref.read(discoveredRobotsProvider).value ?? [];
-      _checkAndAutoConnect(currentDiscovered);
+    final prevState = _lastLifecycleState;
+    _lastLifecycleState = state;
+
+    // Only resume scanning / auto-connect when returning from actual backgrounding
+    // (paused/hidden/detached). Returning from `inactive` happens when an OS
+    // permission or Bluetooth pairing dialog closes — triggering scan/connect
+    // there causes duplicate permission prompts and interrupted pairing.
+    final returnedFromBackground = prevState == AppLifecycleState.paused ||
+        prevState == AppLifecycleState.hidden ||
+        prevState == AppLifecycleState.detached;
+
+    if (state == AppLifecycleState.resumed && returnedFromBackground) {
+      _scanSuppressedAfterError = false;
+      if (_connectingDeviceId == null) {
+        ref.read(bleConnectionManagerProvider).resetManualDisconnect();
+        _startContinuousAutoScan();
+        final currentDiscovered = ref.read(discoveredRobotsProvider).value ?? [];
+        _checkAndAutoConnect(currentDiscovered);
+      }
     }
   }
 
   void _startContinuousAutoScan() {
+    if (!mounted ||
+        _scanSuppressedAfterError ||
+        _connectingDeviceId != null ||
+        _isAutoConnecting) {
+      return;
+    }
+
     final connState = ref.read(bleConnectionManagerProvider).currentState;
     if (connState == BleConnectionState.ready ||
         connState == BleConnectionState.connecting ||
         connState == BleConnectionState.connected ||
-        connState == BleConnectionState.discovering) {
+        connState == BleConnectionState.bonding ||
+        connState == BleConnectionState.discovering ||
+        connState == BleConnectionState.reconnecting) {
       return;
     }
+
+    final connectedIds = ref.read(connectedDeviceIdsProvider);
+    for (final id in connectedIds) {
+      final state = ref.read(deviceConnectionManagerProvider(id)).currentState;
+      if (state == BleConnectionState.connecting ||
+          state == BleConnectionState.connected ||
+          state == BleConnectionState.bonding ||
+          state == BleConnectionState.discovering ||
+          state == BleConnectionState.ready) {
+        return;
+      }
+    }
+
     final scanner = ref.read(bleScannerProvider);
-    scanner.startScan();
+    scanner.startScan().catchError((_) {
+      if (mounted) {
+        _scanSuppressedAfterError = true;
+      }
+    });
   }
 
   Future<void> _checkAndAutoConnect(List<DiscoveredRobot> discoveredList) async {
-    if (_isAutoConnecting) return;
+    if (_isAutoConnecting || _connectingDeviceId != null || !mounted) return;
 
     _isAutoConnecting = true;
     try {
       final registeredList = ref.read(registeredRobotsProvider).value ?? [];
       if (registeredList.isEmpty) return;
 
+      final fleetStorage = ref.read(fleetStorageProvider);
       final registeredMap = {for (var r in registeredList) r.id: r};
-      final lastId = await ref.read(fleetStorageProvider).getLastConnectedRobotId();
+      final lastId = await fleetStorage.getLastConnectedRobotId();
+      if (!mounted || _connectingDeviceId != null) return;
 
       DiscoveredRobot? candidate;
       if (lastId != null) {
@@ -93,35 +136,49 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
       }
       candidate ??= discoveredList.where((d) => registeredMap.containsKey(d.id)).firstOrNull;
 
-      if (candidate != null && mounted) {
+      if (candidate != null && mounted && _connectingDeviceId == null) {
         final manager = ref.read(deviceConnectionManagerProvider(candidate.id));
         if (manager.currentState != BleConnectionState.disconnected) return;
         if (manager.isManualDisconnect) return;
 
+        final connectedIdsNotifier = ref.read(connectedDeviceIdsProvider.notifier);
+        final activeIdNotifier = ref.read(activeDeviceIdProvider.notifier);
+
         await manager.connect(candidate);
-        ref.read(connectedDeviceIdsProvider.notifier).add(candidate.id);
-        ref.read(activeDeviceIdProvider.notifier).select(candidate.id);
-        await ref.read(fleetStorageProvider).setLastConnectedRobotId(candidate.id);
+        connectedIdsNotifier.add(candidate.id);
+        await fleetStorage.setLastConnectedRobotId(candidate.id);
+        if (mounted && _connectingDeviceId == null) {
+          activeIdNotifier.select(candidate.id);
+        }
       }
     } catch (_) {
       // Silently ignore; will retry on next advertisement
     } finally {
-      if (mounted) {
-        setState(() => _isAutoConnecting = false);
-      }
+      _isAutoConnecting = false;
     }
   }
 
   Future<void> _connectToDiscoveredRobot(DiscoveredRobot robot) async {
+    if (_connectingDeviceId != null) return;
     setState(() => _connectingDeviceId = robot.id);
+
+    final scanner = ref.read(bleScannerProvider);
     final manager = ref.read(deviceConnectionManagerProvider(robot.id));
+    final connectedIdsNotifier = ref.read(connectedDeviceIdsProvider.notifier);
+    final activeIdNotifier = ref.read(activeDeviceIdProvider.notifier);
+    final fleetStorage = ref.read(fleetStorageProvider);
+    final registeredNotifier = ref.read(registeredRobotsProvider.notifier);
+    final viewingNotifier = ref.read(isViewingDeviceProvider.notifier);
+
     manager.resetManualDisconnect();
     try {
-      await ref.read(bleScannerProvider).stopScan();
+      try {
+        await scanner.stopScan();
+      } catch (_) {}
       await manager.connect(robot);
-      ref.read(connectedDeviceIdsProvider.notifier).add(robot.id);
-      ref.read(activeDeviceIdProvider.notifier).select(robot.id);
-      await ref.read(fleetStorageProvider).setLastConnectedRobotId(robot.id);
+      connectedIdsNotifier.add(robot.id);
+      activeIdNotifier.select(robot.id);
+      await fleetStorage.setLastConnectedRobotId(robot.id);
 
       // Auto-register newly connected robot in user's saved fleet
       final registered = RegisteredRobot(
@@ -132,8 +189,8 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
             : 'AIR-Generic',
         pairedAt: DateTime.now(),
       );
-      await ref.read(registeredRobotsProvider.notifier).addRobot(registered);
-      ref.read(isViewingDeviceProvider.notifier).openDevice();
+      await registeredNotifier.addRobot(registered);
+      viewingNotifier.openDevice();
     } catch (e) {
       if (mounted) {
         final msg = e.toString().toLowerCase();
@@ -164,10 +221,21 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
   }
 
   Future<void> _connectToRegisteredRobot(RegisteredRobot registered, DiscoveredRobot? liveMatch) async {
+    if (_connectingDeviceId != null) return;
     setState(() => _connectingDeviceId = registered.id);
+
+    final scanner = ref.read(bleScannerProvider);
     final manager = ref.read(deviceConnectionManagerProvider(registered.id));
+    final connectedIdsNotifier = ref.read(connectedDeviceIdsProvider.notifier);
+    final activeIdNotifier = ref.read(activeDeviceIdProvider.notifier);
+    final fleetStorage = ref.read(fleetStorageProvider);
+    final viewingNotifier = ref.read(isViewingDeviceProvider.notifier);
+
     manager.resetManualDisconnect();
     try {
+      try {
+        await scanner.stopScan();
+      } catch (_) {}
       final candidate = liveMatch ??
           DiscoveredRobot(
             id: registered.id,
@@ -178,10 +246,10 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
             lastSeen: DateTime.now(),
           );
       await manager.connect(candidate);
-      ref.read(connectedDeviceIdsProvider.notifier).add(registered.id);
-      ref.read(activeDeviceIdProvider.notifier).select(registered.id);
-      await ref.read(fleetStorageProvider).setLastConnectedRobotId(registered.id);
-      ref.read(isViewingDeviceProvider.notifier).openDevice();
+      connectedIdsNotifier.add(registered.id);
+      activeIdNotifier.select(registered.id);
+      await fleetStorage.setLastConnectedRobotId(registered.id);
+      viewingNotifier.openDevice();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -201,28 +269,29 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
   void _showUnpairConfirmation(BuildContext context, RegisteredRobot robot) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.of(context).surface,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.of(dialogContext).surface,
         title: Text(
           'Unpair ${robot.displayName}?',
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         content: Text(
           'This will remove ${robot.displayName} from Your Robots on this phone. You can re-add it at any time.\n\nNote: To completely wipe robot memory and restore factory defaults, use "Factory Reset".',
-          style: TextStyle(fontSize: 13, color: AppColors.of(context).textSecondary),
+          style: TextStyle(fontSize: 13, color: AppColors.of(dialogContext).textSecondary),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('CANCEL', style: TextStyle(color: AppColors.of(context).textSecondary)),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('CANCEL', style: TextStyle(color: AppColors.of(dialogContext).textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.of(context).crimson,
+              backgroundColor: AppColors.of(dialogContext).crimson,
               foregroundColor: Colors.white,
             ),
             onPressed: () async {
               final manager = ref.read(deviceConnectionManagerProvider(robot.id));
+              final connectedIdsNotifier = ref.read(connectedDeviceIdsProvider.notifier);
               final fleetStorage = ref.read(fleetStorageProvider);
               final robotsNotifier = ref.read(registeredRobotsProvider.notifier);
               final profileStorage = ref.read(profileStorageProvider);
@@ -233,7 +302,7 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
               if (manager.currentState != BleConnectionState.disconnected) {
                 await manager.disconnect();
               }
-              ref.read(connectedDeviceIdsProvider.notifier).remove(robot.id);
+              connectedIdsNotifier.remove(robot.id);
               final lastId = await fleetStorage.getLastConnectedRobotId();
               if (lastId == robot.id) {
                 await fleetStorage.setLastConnectedRobotId(null);
@@ -243,8 +312,8 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
               await presetNamesNotifier.clear();
               await presetColorsNotifier.clear();
               arrangementNotifier.resetDefault3x4();
-              if (context.mounted) {
-                Navigator.of(context).pop();
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
               }
             },
             child: const Text('UNPAIR'),
@@ -708,9 +777,17 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
   }) {
     final manager = ref.read(deviceConnectionManagerProvider(robot.id));
     final connStateAsync = ref.watch(deviceConnectionStateProvider(robot.id));
-    final connState = connStateAsync.value ?? manager.currentState;
+    final connState = (!connStateAsync.isLoading && connStateAsync.hasValue)
+        ? connStateAsync.requireValue
+        : manager.currentState;
     final isConnected = connState == BleConnectionState.ready ||
         connState == BleConnectionState.connected;
+    final isBusyConnecting = isConnecting ||
+        connState == BleConnectionState.connecting ||
+        connState == BleConnectionState.bonding ||
+        connState == BleConnectionState.discovering ||
+        connState == BleConnectionState.reconnecting;
+    final isAnyConnectInProgress = _connectingDeviceId != null;
     final isInRange = liveMatch != null || isConnected;
     final rssi = liveMatch?.smoothedRssi;
     final isFabrica = robot.modelNumber.toLowerCase().contains('fabrica') ||
@@ -749,7 +826,7 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
         color: Colors.transparent,
         child: InkWell(
           borderRadius: AppTokens.borderRadiusMd,
-          onTap: isConnecting
+          onTap: (isBusyConnecting || (!isConnected && isAnyConnectInProgress))
               ? null
               : () {
                   if (isConnected) {
@@ -920,7 +997,7 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
                             : AppColors.of(context).border,
                       ),
                     ),
-                    child: isConnecting
+                    child: isBusyConnecting
                         ? SizedBox(
                             width: 14,
                             height: 14,
@@ -950,6 +1027,7 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
 
   Widget _buildDiscoveredCandidateCard(DiscoveredRobot robot) {
     final isConnecting = _connectingDeviceId == robot.id;
+    final isAnyConnecting = _connectingDeviceId != null;
     final isFabrica = robot.name.toLowerCase().contains('fabrica');
 
     return Container(
@@ -976,7 +1054,7 @@ class _LandingDashboardScreenState extends ConsumerState<LandingDashboardScreen>
         color: Colors.transparent,
         child: InkWell(
           borderRadius: AppTokens.borderRadiusMd,
-          onTap: isConnecting ? null : () => _connectToDiscoveredRobot(robot),
+          onTap: isAnyConnecting ? null : () => _connectToDiscoveredRobot(robot),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(

@@ -266,7 +266,9 @@ class _FabricaFlapVisualizerWidgetState
                                     onAcceptWithDetails: (details) {
                                       notifier.movePanelToCell(
                                           details.data, r, c);
-                                      setState(() => _isDragging = false);
+                                      if (mounted) {
+                                        setState(() => _isDragging = false);
+                                      }
                                     },
                                     builder: (context, candidateData, _) {
                                       final hovered = candidateData.isNotEmpty;
@@ -333,10 +335,16 @@ class _FabricaFlapVisualizerWidgetState
                                   isStepHighlighted: isStepHighlighted,
                                   stepNumbers: stepNums,
                                   liveAngle: _angleForPanel(panel, packet),
-                                  onDragStarted: () =>
-                                      setState(() => _isDragging = true),
-                                  onDragEnd: () =>
-                                      setState(() => _isDragging = false),
+                                  onDragStarted: () {
+                                    if (mounted) {
+                                      setState(() => _isDragging = true);
+                                    }
+                                  },
+                                  onDragEnd: () {
+                                    if (mounted) {
+                                      setState(() => _isDragging = false);
+                                    }
+                                  },
                                   onTap: () {
                                     if (widget.isEditable) {
                                       notifier.selectPanel(
@@ -391,7 +399,9 @@ class _FabricaFlapVisualizerWidgetState
                         onWillAcceptWithDetails: (_) => true,
                         onAcceptWithDetails: (_) {
                           notifier.addColumn();
-                          setState(() => _isDragging = false);
+                          if (mounted) {
+                            setState(() => _isDragging = false);
+                          }
                         },
                         builder: (context, candidateData, _) {
                           final hovered = candidateData.isNotEmpty;
@@ -442,7 +452,9 @@ class _FabricaFlapVisualizerWidgetState
                             notifier.movePanelToCell(
                                 dragged.id, rows, dragged.col);
                           }
-                          setState(() => _isDragging = false);
+                          if (mounted) {
+                            setState(() => _isDragging = false);
+                          }
                         },
                         builder: (context, candidateData, _) {
                           final hovered = candidateData.isNotEmpty;
@@ -904,7 +916,7 @@ class _DraggableGridPanel extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '#$flapNumber',
+                          'R${panel.row + 1}C${panel.col + 1}',
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: compact ? 11 : 13,
@@ -1515,7 +1527,7 @@ class _CompactFlapTile extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '#$flapNumber',
+                            'R${panel.row + 1}C${panel.col + 1}',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10,
@@ -1569,7 +1581,7 @@ class _CompactFlapTile extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '#$flapNumber',
+                          'R${panel.row + 1}C${panel.col + 1}',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,

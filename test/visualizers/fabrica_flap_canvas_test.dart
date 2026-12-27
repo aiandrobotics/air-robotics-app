@@ -100,38 +100,40 @@ void main() {
       expect(find.text('3'), findsAtLeastNWidgets(1));
       expect(find.text('4'), findsAtLeastNWidgets(1));
 
-      // Default 3x4 grid (4 rows x 3 cols) has panels numbered #1..#12 starting from top
-      for (int i = 1; i <= 12; i++) {
-        expect(find.text('#$i'), findsOneWidget);
+      // Default 3x4 grid (4 rows x 3 cols) has panels labeled R1C1..R4C3
+      for (int r = 1; r <= 4; r++) {
+        for (int c = 1; c <= 3; c++) {
+          expect(find.text('R${r}C$c'), findsOneWidget);
+        }
       }
 
-      // Default panel config: 6 motorized (#1,6,7,8,11,12), 2 base (#2,5), 4 follower (#3,4,9,10)
+      // Default panel config: 7 motorized (#1,2,6,7,8,11,12), 1 base (#5), 4 follower (#3,4,9,10)
       final arr = container.read(fabricaArrangementProvider);
-      expect(arr.motorizedCount, equals(6));
+      expect(arr.motorizedCount, equals(7));
       for (final p in arr.panels) {
         final num = arr.flapNumberForPanel(p.id);
-        if ({1, 6, 7, 8, 11, 12}.contains(num)) {
+        if ({1, 2, 6, 7, 8, 11, 12}.contains(num)) {
           expect(p.type, equals(FabricaPanelType.motorized));
-        } else if ({2, 5}.contains(num)) {
+        } else if (num == 5) {
           expect(p.type, equals(FabricaPanelType.base));
         } else {
           expect(p.type, equals(FabricaPanelType.follower));
         }
       }
 
-      // Tapping motorized panel #6 while Step 1 ([0, 1]) is already at max 2 keeps [0, 1]
-      await tester.tap(find.text('#6'));
+      // Tapping motorized panel R3C3 while Step 1 ([0, 1]) is already at max 2 keeps [0, 1]
+      await tester.tap(find.text('R3C3'));
       await tester.pump();
       expect(container.read(sequencerProgrammingProvider).draftSteps[0], equals([0, 1]));
 
-      // Add empty Step 5 and tap #1 then #6 to populate it; tapping #7 is blocked at max 2
+      // Add empty Step 5 and tap R4C1 then R3C3 to populate it; tapping R2C1 is blocked at max 2
       container.read(sequencerProgrammingProvider.notifier).addEmptyStep();
       await tester.pump();
-      await tester.tap(find.text('#1'));
+      await tester.tap(find.text('R4C1'));
       await tester.pump();
-      await tester.tap(find.text('#6'));
+      await tester.tap(find.text('R3C3'));
       await tester.pump();
-      await tester.tap(find.text('#7'));
+      await tester.tap(find.text('R2C1'));
       await tester.pump();
       final steps = container.read(sequencerProgrammingProvider).steps;
       expect(steps.length, equals(5));
@@ -208,12 +210,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(container.read(fabricaArrangementProvider).totalCount, equals(13));
-      expect(container.read(fabricaArrangementProvider).motorizedCount, equals(7));
-      expect(find.text('#13'), findsOneWidget);
+      expect(container.read(fabricaArrangementProvider).motorizedCount, equals(8));
+      expect(find.text('R5C1'), findsOneWidget);
 
       // Verify notifier limits: max 16 motorized, max 32 total
       final notifier = container.read(fabricaArrangementProvider.notifier);
-      for (int i = 0; i < 9; i++) {
+      for (int i = 0; i < 8; i++) {
         expect(notifier.addPanel(FabricaPanelType.motorized), isNull);
       }
       // 17th motorized should fail
@@ -265,7 +267,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Tap panel #3 (Follower)
-      await tester.tap(find.text('#3'));
+      await tester.tap(find.text('R4C3'));
       await tester.pump();
 
       expect(find.text('FLAP #3 • FOLLOWER ASSEMBLY'), findsOneWidget);
@@ -354,8 +356,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Default arrangement: panel #1 has Channel 1 (0), panel #7 has Channel 2 (1).
-      // Tap motor panel #1 (Channel 1).
-      await tester.tap(find.text('#1'));
+      // Tap motor panel R4C1 (Channel 1).
+      await tester.tap(find.text('R4C1'));
       await tester.pump();
 
       final dropdownFinder = find.byKey(const Key('motor_channel_dropdown'));

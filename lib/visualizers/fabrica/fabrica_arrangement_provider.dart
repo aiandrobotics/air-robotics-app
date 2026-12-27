@@ -173,14 +173,18 @@ class FabricaArrangementState {
     return idx >= 0 ? idx + 1 : 0;
   }
 
+  /// Row×Column coordinate label (e.g. `R1C1`, `R4C2`) matching the hardware map.
+  String gridCoordLabel(FabricaPanel panel) =>
+      'R${panel.row + 1}C${panel.col + 1}';
+
   /// Display label used in both the arrangement grid and Routine Builder.
   String moduleDisplayName(FabricaPanel panel) {
-    final num = flapNumberForPanel(panel.id);
+    final coord = gridCoordLabel(panel);
     if (panel.type == FabricaPanelType.motorized &&
         panel.motorChannel != null) {
-      return 'Flap #$num (Motorized • Ch ${panel.motorChannel})';
+      return '$coord (Motorized • Ch ${panel.motorChannel})';
     }
-    return 'Flap #$num (${panel.type.shortLabel})';
+    return '$coord (${panel.type.shortLabel})';
   }
 
   FabricaArrangementState copyWith({
@@ -227,15 +231,18 @@ class FabricaArrangementState {
 
 /// Riverpod notifier managing the Fabrica 3x4 (4 rows x 3 columns) modular panel arrangement.
 class FabricaArrangementNotifier extends Notifier<FabricaArrangementState> {
+  int _loadEpoch = 0;
+
   @override
   FabricaArrangementState build() {
     final modelNumber = ref.watch(activeProfileProvider).modelNumber;
     final storage = ref.read(profileStorageProvider);
+    final epoch = ++_loadEpoch;
 
     Future.microtask(() async {
       try {
         final saved = await storage.getArrangement(modelNumber);
-        if (ref.mounted && saved != null) {
+        if (ref.mounted && epoch == _loadEpoch && saved != null) {
           state = FabricaArrangementState.fromJson(saved);
         }
       } catch (_) {
@@ -247,6 +254,7 @@ class FabricaArrangementNotifier extends Notifier<FabricaArrangementState> {
   }
 
   void _setStateAndPersist(FabricaArrangementState next) {
+    _loadEpoch++;
     state = next;
     try {
       final modelNumber = ref.read(activeProfileProvider).modelNumber;
@@ -258,8 +266,8 @@ class FabricaArrangementNotifier extends Notifier<FabricaArrangementState> {
 
   static FabricaArrangementState _default3x4State() {
     // 4 rows x 3 columns (12 panels) numbered #1..#12 from bottom-left (controller).
-    // Motorized: #1->C1(0), #7->C2(1), #6->C3(2), #12->C4(3), #11->C5(4), #8->C6(5)
-    // Base: #2, #5
+    // Motorized: #1->C1(0), #7->C2(1), #6->C3(2), #12->C4(3), #11->C5(4), #8->C6(5), #2->C7(6)
+    // Base: #5
     // Follower: #3, #4, #9, #10
     const motorizedChannelsByNumber = <int, int>{
       1: 0,
@@ -268,8 +276,9 @@ class FabricaArrangementNotifier extends Notifier<FabricaArrangementState> {
       12: 3,
       11: 4,
       8: 5,
+      2: 6,
     };
-    const baseNumbers = {2, 5};
+    const baseNumbers = {5};
     final panels = <FabricaPanel>[];
 
     for (int num = 1; num <= 12; num++) {

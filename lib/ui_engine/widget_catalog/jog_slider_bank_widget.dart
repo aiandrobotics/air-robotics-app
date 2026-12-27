@@ -53,6 +53,7 @@ class _JogSliderBankWidgetState extends ConsumerState<JogSliderBankWidget> {
     _dispatchJog(channel, targetInt);
 
     _throttleTimers[channel] = Timer(Duration(milliseconds: throttleMs), () {
+      if (!mounted) return;
       final latestPending = _pendingCommands[channel];
       if (latestPending != null && latestPending != targetInt) {
         _dispatchJog(channel, latestPending);
@@ -149,8 +150,14 @@ class _JogSliderBankWidgetState extends ConsumerState<JogSliderBankWidget> {
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                   onPressed: () async {
+                    for (final timer in _throttleTimers.values) {
+                      timer?.cancel();
+                    }
+                    _throttleTimers.clear();
+                    _pendingCommands.clear();
                     try {
                       await ref.read(commandPipelineProvider).stopSequence();
+                      if (!mounted) return;
                       setState(() {
                         for (final a in actuators) {
                           _localAngles[a.channel] = 0.0;

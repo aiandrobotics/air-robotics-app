@@ -51,9 +51,11 @@ class AppHomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isViewing = ref.watch(isViewingDeviceProvider);
+    final manager = ref.watch(bleConnectionManagerProvider);
     final connStateAsync = ref.watch(bleConnectionStateProvider);
-    final connState = connStateAsync.value ??
-        ref.read(bleConnectionManagerProvider).currentState;
+    final connState = (!connStateAsync.isLoading && connStateAsync.hasValue)
+        ? connStateAsync.requireValue
+        : manager.currentState;
 
     if (isViewing && connState == BleConnectionState.ready) {
       return const DynamicScreenScaffold();

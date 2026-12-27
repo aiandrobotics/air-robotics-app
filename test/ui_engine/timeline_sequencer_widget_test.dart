@@ -561,7 +561,7 @@ void main() {
 
       // Remove all motorized modules from arrangement
       final arrNotifier = container.read(fabricaArrangementProvider.notifier);
-      for (final id in [1, 6, 7, 8, 11, 12]) {
+      for (final id in [1, 2, 6, 7, 8, 11, 12]) {
         arrNotifier.removePanel(id);
       }
 
@@ -627,11 +627,11 @@ void main() {
       expect(find.text('EDIT LAYOUT'), findsNothing);
       expect(find.text('CONTROLLER'), findsNothing);
 
-      // Tap motorized flap #7 (Ch 1) directly on the compact map -> toggles off from Step 1 ([0, 1] -> [0]) and marks dirty
+      // Tap motorized flap R2C1 (Ch 1) directly on the compact map -> toggles off from Step 1 ([0, 1] -> [0]) and marks dirty
       await tester.tap(
         find.descendant(
           of: find.byKey(const Key('sequencer_compact_flap_map')),
-          matching: find.text('#7'),
+          matching: find.text('R2C1'),
         ),
       );
       await tester.pumpAndSettle();

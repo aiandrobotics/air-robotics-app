@@ -22,6 +22,8 @@ class FlutterBluePlusTransport implements BleTransport {
   StreamSubscription<List<ScanResult>>? _scanSub;
   StreamSubscription<BluetoothConnectionState>? _deviceStateSub;
   Future<bool>? _inFlightBond;
+  Future<void>? _inFlightStartScan;
+  bool _isDisposed = false;
 
   final bool enableScanning;
 
@@ -52,19 +54,36 @@ class FlutterBluePlusTransport implements BleTransport {
     Duration? timeout,
     List<String> namePrefixes = const ['Fabrica-', 'AIR-'],
   }) async {
-    if (FlutterBluePlus.isScanningNow) {
+    if (_isDisposed || FlutterBluePlus.isScanningNow) {
       return;
     }
+    if (_inFlightStartScan != null) {
+      return _inFlightStartScan!;
+    }
+
     if (_connectionState == BleConnectionState.disconnected) {
       _updateConnectionState(BleConnectionState.scanning);
     }
 
-    await FlutterBluePlus.startScan(
+    final future = FlutterBluePlus.startScan(
       timeout: timeout,
       androidUsesFineLocation: false,
       continuousUpdates: true,
       removeIfGone: const Duration(seconds: 15),
     );
+    _inFlightStartScan = future;
+    try {
+      await future;
+    } catch (_) {
+      if (_connectionState == BleConnectionState.scanning) {
+        _updateConnectionState(BleConnectionState.disconnected);
+      }
+      rethrow;
+    } finally {
+      if (identical(_inFlightStartScan, future)) {
+        _inFlightStartScan = null;
+      }
+    }
   }
 
   @override
@@ -95,28 +114,41 @@ class FlutterBluePlusTransport implements BleTransport {
     // Crucial for Android/iOS: BLE scanning must be stopped before initiating GATT connection
     // to avoid GATT_CONNECTION_TIMEOUT (status 147) and status 133 radio collisions.
     if (FlutterBluePlus.isScanningNow) {
-      await stopScan();
+      try {
+        await stopScan();
+      } catch (_) {
+        // Proceed with direct connect if stopping scan fails transiently
+      }
     }
 
     try {
-      await device.connect(
-        timeout: timeout,
-        autoConnect: false,
-        license: License.nonprofit,
-      );
-    } catch (e) {
-      // On Android, if connection fails due to stale bond teardown or radio contention,
-      // allow a short delay for the OS to finalize bond state removal and retry once.
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        await Future<void>.delayed(const Duration(milliseconds: 600));
+      try {
         await device.connect(
           timeout: timeout,
           autoConnect: false,
           license: License.nonprofit,
         );
-      } else {
-        rethrow;
+      } catch (e) {
+        // On Android, if connection fails due to stale bond teardown or radio contention,
+        // allow a short delay for the OS to finalize bond state removal and retry once.
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+          await device.connect(
+            timeout: timeout,
+            autoConnect: false,
+            license: License.nonprofit,
+          );
+        } else {
+          rethrow;
+        }
       }
+    } catch (_) {
+      await _deviceStateSub?.cancel();
+      _deviceStateSub = null;
+      _characteristicMap.clear();
+      _activeDevice = null;
+      _updateConnectionState(BleConnectionState.disconnected);
+      rethrow;
     }
 
     _updateConnectionState(BleConnectionState.connected);
@@ -124,6 +156,8 @@ class FlutterBluePlusTransport implements BleTransport {
 
   @override
   Future<void> disconnect() async {
+    await _deviceStateSub?.cancel();
+    _deviceStateSub = null;
     _characteristicMap.clear();
     if (_activeDevice != null) {
       await _activeDevice!.disconnect();
@@ -202,19 +236,25 @@ class FlutterBluePlusTransport implements BleTransport {
     // OS bond BEFORE discoverServices() / encrypted GATT reads/CCCD writes.
     if (currentBond == BluetoothBondState.none) {
       try {
+        // flutter_blue_plus's createBond() awaits onBondStateChanged completion
+        // and throws if bonding fails or is cancelled.
         await device.createBond();
-        currentBond = await device.bondState.first.timeout(
-          const Duration(milliseconds: 500),
-          onTimeout: () => device.prevBondState ?? BluetoothBondState.bonded,
-        );
+        return true;
       } catch (_) {
+        if (device.isDisconnected) {
+          return false;
+        }
         // Re-check bond state in case peripheral-initiated bonding raced with createBond().
+        // Never assume `bonded` on timeout, otherwise discoverServices()/CCCD writes
+        // will run unbonded and trigger a second OS pairing prompt.
         try {
           currentBond = await device.bondState.first.timeout(
-            const Duration(milliseconds: 400),
-            onTimeout: () => device.prevBondState ?? BluetoothBondState.none,
+            const Duration(milliseconds: 600),
+            onTimeout: () => BluetoothBondState.none,
           );
-        } catch (_) {}
+        } catch (_) {
+          currentBond = BluetoothBondState.none;
+        }
       }
     }
 
@@ -364,7 +404,9 @@ class FlutterBluePlusTransport implements BleTransport {
       return const Stream<Uint8List>.empty();
     }
 
-    char.setNotifyValue(true);
+    if (!char.isNotifying) {
+      unawaited(char.setNotifyValue(true).catchError((_) => false));
+    }
     return char.onValueReceived.map((list) => Uint8List.fromList(list));
   }
 
@@ -394,16 +436,21 @@ class FlutterBluePlusTransport implements BleTransport {
       ));
     }
 
-    _scanController.add(list);
+    if (!_scanController.isClosed) {
+      _scanController.add(list);
+    }
   }
 
   void _updateConnectionState(BleConnectionState state) {
     _connectionState = state;
-    _connectionStateController.add(state);
+    if (!_isDisposed && !_connectionStateController.isClosed) {
+      _connectionStateController.add(state);
+    }
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     _scanSub?.cancel();
     _deviceStateSub?.cancel();
     _scanController.close();

@@ -72,11 +72,16 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
               foregroundColor: Colors.white,
             ),
             onPressed: () async {
+              final commandPipeline = ref.read(commandPipelineProvider);
+              final savedRoutinesNotifier =
+                  ref.read(savedButtonRoutinesProvider.notifier);
+              final sequencerNotifier =
+                  ref.read(sequencerProgrammingProvider.notifier);
               Navigator.of(dialogContext).pop();
               try {
-                await ref.read(commandPipelineProvider).restoreFactoryPresets();
-                ref.read(savedButtonRoutinesProvider.notifier).clear();
-                ref.read(sequencerProgrammingProvider.notifier).resetToDefaults();
+                await commandPipeline.restoreFactoryPresets();
+                savedRoutinesNotifier.clear();
+                sequencerNotifier.resetToDefaults();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).clearSnackBars();
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -289,50 +294,16 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
   }
 
   void _showRenameDialog(BuildContext context, String robotId, String currentName) {
-    final textController = TextEditingController(text: currentName);
-    final l10n = AppLocalizations.of(context);
+    final robotsNotifier = ref.read(registeredRobotsProvider.notifier);
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.of(context).surface,
-        title: Text(
-          l10n?.renameRobot ?? 'Rename Robot',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          style: TextStyle(color: AppColors.of(context).textPrimary),
-          decoration: InputDecoration(
-            labelText: l10n?.customNickname ?? 'Custom Nickname',
-            hintText: currentName,
-            hintStyle: TextStyle(color: AppColors.of(context).textMuted),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(
-              l10n?.cancelButton ?? 'CANCEL',
-              style: TextStyle(color: AppColors.of(context).textSecondary),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.of(context).cyan,
-              foregroundColor: AppColors.of(context).textOnAccent,
-            ),
-            onPressed: () {
-              final newName = textController.text.trim();
-              if (newName.isNotEmpty && robotId.isNotEmpty) {
-                ref.read(registeredRobotsProvider.notifier).renameRobot(robotId, newName);
-              }
-              Navigator.of(dialogContext).pop();
-            },
-            child: Text(l10n?.saveButton ?? 'SAVE'),
-          ),
-        ],
+      builder: (dialogContext) => _RenameRobotDialog(
+        currentName: currentName,
+        onSave: (newName) {
+          if (newName.isNotEmpty && robotId.isNotEmpty) {
+            robotsNotifier.renameRobot(robotId, newName);
+          }
+        },
       ),
     );
   }
@@ -419,10 +390,12 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
   Widget build(BuildContext context) {
     final activeProfile = ref.watch(activeProfileProvider);
     final registry = ref.watch(widgetRegistryProvider);
+    final manager = ref.watch(bleConnectionManagerProvider);
     final connStateAsync = ref.watch(bleConnectionStateProvider);
 
-    final connState = connStateAsync.value ??
-        ref.read(bleConnectionManagerProvider).currentState;
+    final connState = (!connStateAsync.isLoading && connStateAsync.hasValue)
+        ? connStateAsync.requireValue
+        : manager.currentState;
 
     final registeredRobots = ref.watch(registeredRobotsProvider).value ?? [];
     final connectedIds = ref.watch(connectedDeviceIdsProvider);
@@ -827,5 +800,77 @@ class _DynamicScreenScaffoldState extends ConsumerState<DynamicScreenScaffold> {
       default:
         return Icons.dashboard;
     }
+  }
+}
+
+class _RenameRobotDialog extends StatefulWidget {
+  final String currentName;
+  final ValueChanged<String> onSave;
+
+  const _RenameRobotDialog({
+    required this.currentName,
+    required this.onSave,
+  });
+
+  @override
+  State<_RenameRobotDialog> createState() => _RenameRobotDialogState();
+}
+
+class _RenameRobotDialogState extends State<_RenameRobotDialog> {
+  late final TextEditingController _textController;
+
+  @override
+  void initState() {
+    super.initState();
+    _textController = TextEditingController(text: widget.currentName);
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      backgroundColor: AppColors.of(context).surface,
+      title: Text(
+        l10n?.renameRobot ?? 'Rename Robot',
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      ),
+      content: TextField(
+        controller: _textController,
+        autofocus: true,
+        style: TextStyle(color: AppColors.of(context).textPrimary),
+        decoration: InputDecoration(
+          labelText: l10n?.customNickname ?? 'Custom Nickname',
+          hintText: widget.currentName,
+          hintStyle: TextStyle(color: AppColors.of(context).textMuted),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            l10n?.cancelButton ?? 'CANCEL',
+            style: TextStyle(color: AppColors.of(context).textSecondary),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.of(context).cyan,
+            foregroundColor: AppColors.of(context).textOnAccent,
+          ),
+          onPressed: () {
+            widget.onSave(_textController.text.trim());
+            Navigator.of(context).pop();
+          },
+          child: Text(l10n?.saveButton ?? 'SAVE'),
+        ),
+      ],
+    );
   }
 }

@@ -34,6 +34,7 @@ class _RawHexConsoleWidgetState extends ConsumerState<RawHexConsoleWidget> {
   }
 
   void _addLog(String text) {
+    if (!mounted) return;
     final bufferSize =
         (widget.config.props['buffer_size'] as num?)?.toInt() ?? 250;
     setState(() {
@@ -45,7 +46,7 @@ class _RawHexConsoleWidgetState extends ConsumerState<RawHexConsoleWidget> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
+      if (mounted && _scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
           duration: const Duration(milliseconds: 100),
@@ -295,10 +296,13 @@ class _RawHexConsoleWidgetState extends ConsumerState<RawHexConsoleWidget> {
                   ),
                   onPressed: () async {
                     final nextState = !isStreamActive;
+                    final pipeline = ref.read(commandPipelineProvider);
+                    final streamActiveNotifier =
+                        ref.read(isTelemetryStreamActiveProvider.notifier);
                     _addLog(nextState ? 'Resuming telemetry stream...' : 'Pausing telemetry stream...');
                     try {
-                      await ref.read(commandPipelineProvider).setTelemetryStream(nextState);
-                      ref.read(isTelemetryStreamActiveProvider.notifier).setStreamActive(nextState);
+                      await pipeline.setTelemetryStream(nextState);
+                      streamActiveNotifier.setStreamActive(nextState);
                     } catch (e) {
                       _addLog('ERR: Stream toggle failed: $e');
                     }
